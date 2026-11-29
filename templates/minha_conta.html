@@ -478,19 +478,21 @@ Minha conta | Preparaí
 
 
 
-                <a
-                    href="{{ url_for('logout') }}"
-                    class="inline-flex items-center justify-center gap-2 border border-red-100 bg-red-50 hover:bg-red-100 text-red-600 px-5 py-3 rounded-2xl text-sm font-semibold transition shrink-0"
-                >
+                <form action="{{ url_for('logout') }}" method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-                    <i
-                        data-lucide="log-out"
-                        class="w-4 h-4"
-                    ></i>
+    <button
+        type="submit"
+        class="inline-flex items-center justify-center gap-2 border border-red-100 bg-red-50 hover:bg-red-100 text-red-600 px-5 py-3 rounded-2xl text-sm font-semibold transition shrink-0"
+    >
+        <i
+            data-lucide="log-out"
+            class="w-4 h-4"
+        ></i>
 
-                    Sair da conta
-
-                </a>
+        Sair da conta
+    </button>
+</form>
 
 
             </div>

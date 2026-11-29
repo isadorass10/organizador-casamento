@@ -76,19 +76,21 @@
 
           </a>
 
-          <a
-            href="{{ url_for('logout') }}"
-            class="bg-[#B96349]
-                   text-white
-                   px-4 md:px-5 py-2.5
-                   rounded-xl
-                   hover:bg-[#A6533C]
-                   transition">
+          <form action="{{ url_for('logout') }}" method="POST">
+           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button
+        type="submit"
+        class="bg-[#B96349]
+               text-white
+               px-4 md:px-5 py-2.5
+               rounded-xl
+               hover:bg-[#A6533C]
+               transition">
 
-            Sair
+        Sair
 
-          </a>
-
+    </button>
+</form>
         {% else %}
 
           <a
