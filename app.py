@@ -16,6 +16,9 @@ import calendar
 import hmac
 from functools import wraps
 from datetime import datetime, date, timedelta
+from conteudo_funcionalidades import FUNCIONALIDADES
+from conteudo_blog import ARTIGOS
+from flask import abort
 from pathlib import Path
 from uuid import uuid4
 from flask_limiter import Limiter
@@ -394,15 +397,32 @@ app.config.update(
 # =========================================================
 # HEADERS DE SEGURANÇA
 # =========================================================
+PAGINAS_PUBLICAS = (
+    "/",
+    "/sobre",
+    "/funcionalidades",
+    "/blog",
+
+    *(
+        f"/funcionalidades/{slug}"
+        for slug in FUNCIONALIDADES
+    ),
+
+    *(
+        f"/blog/{slug}"
+        for slug in ARTIGOS
+    ),
+)
 
 @app.after_request
 def adicionar_headers_seguranca(response):
 
         # SEO - Indexacao apenas de conteudo publico
     if (
-        request.path not in ("/", "/robots.txt", "/sitemap.xml")
-        and not request.path.startswith("/static/brand/")
-    ):
+    request.path not in PAGINAS_PUBLICAS
+    and request.path not in ("/robots.txt", "/sitemap.xml")
+    and not request.path.startswith("/static/brand/")
+):
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
 
     # Impede que o navegador tente interpretar um arquivo
@@ -688,13 +708,97 @@ def usuario_logado():
 def index():
     return render_template("index.html")
 
+@app.route("/sobre")
+def sobre():
+    return render_template("sobre.html")
+
+@app.route("/funcionalidades")
+def funcionalidades():
+    return render_template("funcionalidades.html")
+
+
+@app.route("/funcionalidades/<slug>")
+def funcionalidade(slug):
+
+    dados = FUNCIONALIDADES.get(slug)
+
+    if dados is None:
+        abort(404)
+
+    outras_funcionalidades = [
+        item
+        for chave, item in FUNCIONALIDADES.items()
+        if chave != slug
+    ]
+
+    return render_template(
+        "funcionalidade.html",
+        funcionalidade=dados,
+        outras_funcionalidades=outras_funcionalidades
+    )
+
+@app.route("/blog")
+def blog():
+
+    artigos = sorted(
+        ARTIGOS.values(),
+        key=lambda item: item["data_publicacao"],
+        reverse=True
+    )
+
+    return render_template(
+        "blog.html",
+        artigos=artigos
+    )
+
+
+@app.route("/blog/<slug>")
+def artigo(slug):
+
+    dados = ARTIGOS.get(slug)
+
+    if dados is None:
+        abort(404)
+
+    artigos_relacionados = [
+        item
+        for chave, item in ARTIGOS.items()
+        if chave != slug
+    ][:3]
+
+    return render_template(
+        "artigo.html",
+        artigo=dados,
+        artigos_relacionados=artigos_relacionados
+    )
+
 @app.route("/robots.txt")
 def robots_txt():
     return app.send_static_file("robots.txt")
 
 @app.route("/sitemap.xml")
 def sitemap_xml():
-    return app.send_static_file("sitemap.xml")
+    from flask import Response
+    from xml.etree.ElementTree import Element, SubElement, tostring
+
+    dominio = "https://usepreparai.com.br"
+
+    urlset = Element(
+        "urlset",
+        xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+    )
+
+    for pagina in PAGINAS_PUBLICAS:
+        url = SubElement(urlset, "url")
+        SubElement(url, "loc").text = dominio + pagina
+
+    xml = tostring(
+        urlset,
+        encoding="utf-8",
+        xml_declaration=True
+    )
+
+    return Response(xml, mimetype="application/xml")
 
 @app.route(
     "/redefinir-senha/<token>",

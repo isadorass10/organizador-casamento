@@ -1,0 +1,412 @@
+{% extends "base.html" %}
+
+{% block titulo %}{{ artigo.meta_titulo }}{% endblock %}
+
+{% block meta_description %}{{ artigo.meta_descricao }}{% endblock %}
+
+{% block dados_estruturados %}
+<script type="application/ld+json">
+{{ artigo.schema | tojson }}
+</script>
+{% endblock %}
+
+{% block conteudo %}
+
+<!-- NAVEGAÇÃO -->
+<div class="max-w-5xl mx-auto px-6 pt-8">
+
+    <nav aria-label="Localização da página"
+         class="flex flex-wrap items-center gap-2 text-sm text-[#8A756B]">
+
+        <a href="{{ url_for('index') }}"
+           class="hover:text-[#B96349]">
+            Início
+        </a>
+
+        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+
+        <a href="{{ url_for('blog') }}"
+           class="hover:text-[#B96349]">
+            Blog
+        </a>
+
+        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+
+        <span class="text-[#B96349]">
+            {{ artigo.categoria }}
+        </span>
+
+    </nav>
+
+</div>
+
+
+<article>
+
+    <!-- CABEÇALHO DO ARTIGO -->
+    <header class="max-w-4xl mx-auto px-6 pt-14 pb-10">
+
+        <div class="flex flex-wrap items-center gap-4 mb-6">
+
+            <span class="bg-[#F4E4DC] text-[#B96349]
+                         px-4 py-2 rounded-full
+                         text-sm font-semibold">
+
+                {{ artigo.categoria }}
+
+            </span>
+
+            <span class="text-sm text-[#8A756B]">
+
+                {{ artigo.tempo_leitura }} min de leitura
+
+            </span>
+
+        </div>
+
+        <h1 class="text-4xl md:text-5xl font-bold
+                   leading-tight mb-6">
+
+            {{ artigo.titulo }}
+
+        </h1>
+
+        <p class="text-xl text-[#735F56] leading-relaxed mb-8">
+
+            {{ artigo.resumo }}
+
+        </p>
+
+        <div class="flex items-center gap-4">
+
+            <div class="w-12 h-12 rounded-full bg-[#F4E4DC]
+                        flex items-center justify-center">
+
+                <i data-lucide="heart"
+                   class="w-6 h-6 text-[#B96349]"></i>
+
+            </div>
+
+            <div>
+
+                <p class="font-semibold">
+                    Equipe Preparaí
+                </p>
+
+                <time datetime="{{ artigo.data_publicacao }}"
+                      class="text-sm text-[#8A756B]">
+
+                    {{ artigo.data_formatada }}
+
+                </time>
+
+            </div>
+
+        </div>
+
+    </header>
+
+
+    <!-- CAPA -->
+    <div class="max-w-5xl mx-auto px-6 mb-12">
+
+        <div class="bg-[#F4E4DC] rounded-[32px]
+                    h-48 md:h-72
+                    flex items-center justify-center">
+
+            <i data-lucide="{{ artigo.icone }}"
+               class="w-20 h-20 md:w-28 md:h-28
+                      text-[#B96349]"></i>
+
+        </div>
+
+    </div>
+
+
+    <!-- CONTEÚDO DO ARTIGO -->
+    <div class="max-w-3xl mx-auto px-6 pb-16">
+
+        <!-- INTRODUÇÃO -->
+        <div class="space-y-5 mb-10">
+
+            {% for paragrafo in artigo.introducao %}
+
+            <p class="text-lg text-[#735F56] leading-relaxed">
+                {{ paragrafo }}
+            </p>
+
+            {% endfor %}
+
+        </div>
+
+
+        <!-- ÍNDICE -->
+        <nav aria-label="Índice do artigo"
+             class="bg-[#F8F1EA] border border-[#EADDD5]
+                    rounded-2xl p-7 mb-12">
+
+            <h2 class="text-xl font-bold mb-5">
+                Neste artigo
+            </h2>
+
+            <ol class="list-decimal pl-5 space-y-3">
+
+                {% for secao in artigo.secoes %}
+
+                <li class="text-[#B96349]">
+
+                    <a href="#{{ secao.id }}"
+                       class="hover:underline">
+
+                        {{ secao.titulo }}
+
+                    </a>
+
+                </li>
+
+                {% endfor %}
+
+            </ol>
+
+        </nav>
+
+
+        <!-- SEÇÕES DO ARTIGO -->
+        {% for secao in artigo.secoes %}
+
+        <section id="{{ secao.id }}"
+                 class="mb-12 scroll-mt-28">
+
+            <h2 class="text-2xl md:text-3xl font-bold mb-6">
+
+                {{ secao.titulo }}
+
+            </h2>
+
+            <div class="space-y-5">
+
+                {% for paragrafo in secao.paragrafos %}
+
+                <p class="text-lg text-[#735F56]
+                          leading-relaxed">
+
+                    {{ paragrafo }}
+
+                </p>
+
+                {% endfor %}
+
+            </div>
+
+
+            {% if secao.itens %}
+
+            <ul class="space-y-4 my-6">
+
+                {% for item in secao.itens %}
+
+                <li class="flex items-start gap-3">
+
+                    <i data-lucide="check-circle"
+                       class="w-5 h-5 text-[#B96349]
+                              shrink-0 mt-1"></i>
+
+                    <span class="text-lg text-[#735F56]
+                                 leading-relaxed">
+
+                        {{ item }}
+
+                    </span>
+
+                </li>
+
+                {% endfor %}
+
+            </ul>
+
+            {% endif %}
+
+
+            {% if secao.dica %}
+
+            <aside class="bg-[#F8F1EA]
+                          border-l-4 border-[#B96349]
+                          rounded-r-xl p-6 my-8">
+
+                <div class="flex items-center gap-2 mb-3">
+
+                    <i data-lucide="lightbulb"
+                       class="w-5 h-5 text-[#B96349]"></i>
+
+                    <p class="font-bold text-[#B96349]">
+                        Dica do Preparaí
+                    </p>
+
+                </div>
+
+                <p class="text-[#735F56] leading-relaxed">
+
+                    {{ secao.dica }}
+
+                </p>
+
+            </aside>
+
+            {% endif %}
+
+        </section>
+
+        {% endfor %}
+
+
+        <!-- CONCLUSÃO -->
+        <section class="border-t border-[#EADDD5] pt-10">
+
+            <h2 class="text-2xl md:text-3xl font-bold mb-6">
+                Conclusão
+            </h2>
+
+            <div class="space-y-5">
+
+                {% for paragrafo in artigo.conclusao %}
+
+                <p class="text-lg text-[#735F56]
+                          leading-relaxed">
+
+                    {{ paragrafo }}
+
+                </p>
+
+                {% endfor %}
+
+            </div>
+
+        </section>
+
+
+        <!-- FUNCIONALIDADE RELACIONADA -->
+        {% if artigo.funcionalidade %}
+
+        <div class="bg-[#F8F1EA] border border-[#EADDD5]
+                    rounded-2xl p-8 mt-12">
+
+            <h3 class="text-xl font-bold mb-4">
+
+                {{ artigo.funcionalidade.titulo }}
+
+            </h3>
+
+            <p class="text-[#735F56] leading-relaxed mb-5">
+
+                {{ artigo.funcionalidade.descricao }}
+
+            </p>
+
+            <a href="{{ artigo.funcionalidade.url }}"
+               class="inline-flex items-center gap-2
+                      text-[#B96349] font-semibold
+                      hover:text-[#A6533C] transition">
+
+                Conheça essa funcionalidade
+
+                <i data-lucide="arrow-right"
+                   class="w-4 h-4"></i>
+
+            </a>
+
+        </div>
+
+        {% endif %}
+
+    </div>
+
+</article>
+
+
+<!-- ARTIGOS RELACIONADOS -->
+{% if artigos_relacionados %}
+
+<section class="bg-[#F8F1EA] py-20">
+
+    <div class="max-w-6xl mx-auto px-6">
+
+        <h2 class="text-3xl font-bold mb-10 text-center">
+            Continue seu planejamento
+        </h2>
+
+        <div class="grid md:grid-cols-3 gap-6">
+
+            {% for relacionado in artigos_relacionados %}
+
+            <a href="{{ url_for('artigo', slug=relacionado.slug) }}"
+               class="bg-white border border-[#EADDD5]
+                      rounded-2xl p-7 hover:shadow-md transition">
+
+                <i data-lucide="{{ relacionado.icone }}"
+                   class="w-8 h-8 text-[#B96349] mb-5"></i>
+
+                <p class="text-sm text-[#B96349] mb-3">
+
+                    {{ relacionado.categoria }}
+
+                </p>
+
+                <h3 class="text-xl font-bold mb-4">
+
+                    {{ relacionado.titulo }}
+
+                </h3>
+
+                <p class="text-sm text-[#735F56]">
+
+                    {{ relacionado.tempo_leitura }} min de leitura
+
+                </p>
+
+            </a>
+
+            {% endfor %}
+
+        </div>
+
+    </div>
+
+</section>
+
+{% endif %}
+
+
+<!-- CTA FINAL -->
+<section class="max-w-6xl mx-auto px-6 my-16">
+
+    <div class="bg-[#B96349] rounded-[32px]
+                px-6 py-16 md:py-20 text-center text-white">
+
+        <h2 class="text-3xl md:text-5xl font-bold mb-5">
+            Vai casar? Preparaí.
+        </h2>
+
+        <p class="text-white/90 text-lg max-w-xl mx-auto mb-8">
+            Coloque seu planejamento em prática.
+            Organize convidados, fornecedores, gastos e tarefas
+            em uma única plataforma.
+        </p>
+
+        <a href="{{ url_for('cadastro') }}"
+           class="inline-block bg-white text-[#B96349]
+                  font-bold px-8 py-4 rounded-xl
+                  hover:bg-[#F8F1EA] transition">
+
+            Experimentar grátis por 7 dias
+
+        </a>
+
+        <p class="text-sm text-white/80 mt-4">
+            Sem mensalidade. Sem renovação automática.
+        </p>
+
+    </div>
+
+</section>
+
+{% endblock %}

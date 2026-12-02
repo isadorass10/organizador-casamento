@@ -1,6 +1,42 @@
 ﻿# Changelog - Preparaí
 
 Todas as alterações relevantes do Preparaí serão registradas neste documento.
+## [0.9.2] - 2026-12-02
+
+### Adicionado
+- Página institucional Sobre o Preparaí.
+- Página geral de funcionalidades.
+- Páginas individuais de Convidados, Financeiro, Fornecedores e Checklist.
+- Blog do Preparaí com cinco artigos iniciais sobre planejamento de casamento.
+- Template reutilizável para publicação de novos artigos.
+- Menu responsivo para dispositivos móveis.
+- Metadados individuais para todas as páginas públicas.
+- Dados estruturados específicos para páginas institucionais, funcionalidades e artigos.
+
+### Melhorado
+- Geração dinâmica do sitemap XML.
+- Estratégia técnica de SEO e GEO.
+- Navegação entre páginas públicas.
+- Links internos entre artigos e funcionalidades.
+- Acessibilidade do menu mobile.
+- Controle de indexação das rotas públicas e privadas.
+- Preservação da marca Preparaí na tradução automática do navegador.
+
+### Validado
+- Disponibilidade das 13 páginas públicas.
+- Títulos e descrições individuais.
+- URLs canônicas.
+- Sintaxe JSON dos dados estruturados.
+- Sitemap dinâmico.
+- Tratamento de páginas inexistentes.
+- Navegação responsiva.
+
+### Impacto técnico
+- Nenhuma alteração no banco de dados.
+- Nenhuma alteração na integração com o Asaas.
+- Nenhuma nova dependência externa.
+- Nenhum custo adicional de infraestrutura.
+
 ## [0.9.1] - SEO e posicionamento digital
 
 ### Melhorias

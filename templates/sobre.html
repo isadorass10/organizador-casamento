@@ -1,0 +1,326 @@
+{% extends "base.html" %}
+
+{% block titulo %}Sobre o Preparaí | Plataforma de Planejamento de Casamento{% endblock %}
+
+{% block meta_description %}Conheça o Preparaí, uma plataforma brasileira de planejamento de casamento para organizar convidados, fornecedores, orçamento, pagamentos e checklist em um só lugar.{% endblock %}
+
+{% block dados_estruturados %}
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "AboutPage",
+    "@id": "https://usepreparai.com.br/sobre#webpage",
+    "url": "https://usepreparai.com.br/sobre",
+    "name": "Sobre o Preparaí",
+    "description": "Conheça o Preparaí, plataforma brasileira de planejamento e organização de casamentos.",
+    "inLanguage": "pt-BR",
+    "mainEntity": {
+        "@type": "WebApplication",
+        "@id": "https://usepreparai.com.br/#app",
+        "name": "Preparaí",
+        "url": "https://usepreparai.com.br/",
+        "applicationCategory": "LifestyleApplication",
+        "operatingSystem": "Web",
+        "description": "Plataforma online para organização de convidados, fornecedores, tarefas e planejamento financeiro de casamentos."
+    },
+    "publisher": {
+        "@type": "Organization",
+        "name": "Preparaí",
+        "url": "https://usepreparai.com.br/",
+        "logo": "https://usepreparai.com.br/static/brand/logo-horizontal.png"
+    }
+}
+</script>
+{% endblock %}
+
+{% block conteudo %}
+
+<!-- APRESENTAÇÃO -->
+<section class="max-w-5xl mx-auto px-6 py-20 md:py-28 text-center">
+
+    <span class="inline-block bg-[#F4E4DC] text-[#B96349]
+                 px-4 py-2 rounded-full text-sm font-semibold mb-6">
+        Conheça o Preparaí
+    </span>
+
+    <h1 class="text-4xl md:text-6xl font-bold leading-tight mb-6">
+        Menos planilhas.<br>
+        <span class="text-[#B96349]">Mais momentos.</span>
+    </h1>
+
+    <p class="text-lg md:text-xl text-[#735F56]
+              leading-relaxed max-w-3xl mx-auto">
+        O Preparaí é uma plataforma brasileira de planejamento
+        de casamento, criada para ajudar casais a organizarem
+        cada detalhe do grande dia de forma simples, prática
+        e centralizada.
+    </p>
+
+</section>
+
+
+<!-- NOSSO PROPÓSITO -->
+<section class="bg-[#F8F1EA] py-20">
+
+    <div class="max-w-5xl mx-auto px-6 grid md:grid-cols-2
+                gap-12 items-center">
+
+        <div>
+
+            <span class="text-[#B96349] font-semibold text-sm">
+                NOSSO PROPÓSITO
+            </span>
+
+            <h2 class="text-3xl md:text-4xl font-bold mt-3 mb-6">
+                Planejar um casamento também pode ser leve.
+            </h2>
+
+            <p class="text-[#735F56] leading-relaxed mb-4">
+                Organizar um casamento envolve muitas decisões,
+                compromissos, fornecedores, pagamentos e prazos.
+                Com tantas informações espalhadas, é fácil perder
+                o controle do planejamento.
+            </p>
+
+            <p class="text-[#735F56] leading-relaxed">
+                O Preparaí nasceu para simplificar essa jornada,
+                reunindo as principais ferramentas de organização
+                em um único lugar, para que cada casal possa
+                aproveitar melhor essa fase tão especial.
+            </p>
+
+        </div>
+
+        <div class="bg-white border border-[#EADDD5]
+                    rounded-[32px] p-10 text-center">
+
+            <i data-lucide="heart"
+               class="w-14 h-14 text-[#B96349] mx-auto mb-6"></i>
+
+            <h3 class="text-2xl font-bold mb-4">
+                Todo amor merece ser celebrado.
+            </h3>
+
+            <p class="text-[#735F56] leading-relaxed">
+                Independentemente do tamanho, estilo, orçamento
+                ou formato do casamento, o Preparaí foi pensado
+                para todos os casais.
+            </p>
+
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- FUNCIONALIDADES -->
+<section class="max-w-6xl mx-auto px-6 py-24">
+
+    <div class="text-center mb-12">
+
+        <h2 class="text-3xl md:text-4xl font-bold mb-4">
+            O que você pode organizar com o Preparaí?
+        </h2>
+
+        <p class="text-[#735F56] max-w-2xl mx-auto">
+            Tudo o que você precisa para acompanhar o planejamento
+            do seu casamento em uma única plataforma.
+        </p>
+
+    </div>
+
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+
+        {% set funcionalidades = [
+            ('users', 'Lista de convidados',
+             'Organize sua lista de convidados e acompanhe as informações de cada pessoa.'),
+
+            ('wallet', 'Planejamento financeiro',
+             'Controle o orçamento, os gastos e os valores que ainda precisam ser pagos.'),
+
+            ('handshake', 'Gestão de fornecedores',
+             'Centralize os fornecedores contratados e acompanhe os valores acordados.'),
+
+            ('list-checks', 'Checklist de casamento',
+             'Organize tarefas e acompanhe o progresso de cada etapa do planejamento.'),
+
+            ('calendar-days', 'Planejamento de pagamentos',
+             'Registre pagamentos futuros e acompanhe o histórico dos valores pagos.'),
+
+            ('layout-dashboard', 'Painel de acompanhamento',
+             'Visualize as principais informações do casamento de maneira centralizada.')
+        ] %}
+
+        {% for icone, titulo, descricao in funcionalidades %}
+
+        <div class="bg-white border border-[#EADDD5]
+                    rounded-2xl p-7 hover:shadow-md transition">
+
+            <div class="w-12 h-12 rounded-xl bg-[#F4E4DC]
+                        flex items-center justify-center mb-5">
+
+                <i data-lucide="{{ icone }}"
+                   class="w-6 h-6 text-[#B96349]"></i>
+
+            </div>
+
+            <h3 class="text-xl font-bold mb-3">
+                {{ titulo }}
+            </h3>
+
+            <p class="text-[#735F56] leading-relaxed">
+                {{ descricao }}
+            </p>
+
+        </div>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+
+<!-- DIFERENCIAIS -->
+<section class="bg-[#F8F1EA] py-20">
+
+    <div class="max-w-5xl mx-auto px-6">
+
+        <h2 class="text-3xl md:text-4xl font-bold
+                   text-center mb-12">
+            Por que escolher o Preparaí?
+        </h2>
+
+        <div class="grid sm:grid-cols-2 gap-6">
+
+            {% set diferenciais = [
+                ('globe', 'Acesso online',
+                 'Acesse pelo navegador do celular, tablet ou computador, sem precisar instalar nada.'),
+
+                ('credit-card', 'Sem mensalidade',
+                 'Escolha um plano de 6, 12 ou 24 meses e realize um único pagamento, sem renovação automática.'),
+
+                ('heart', 'Para todos os casais',
+                 'Uma plataforma que respeita diferentes histórias, estilos e formas de celebrar o amor.'),
+
+                ('gift', 'Experimente gratuitamente',
+                 'Conheça todas as funcionalidades durante 7 dias antes de escolher seu plano.')
+            ] %}
+
+            {% for icone, titulo, descricao in diferenciais %}
+
+            <div class="flex items-start gap-4 bg-white
+                        border border-[#EADDD5] rounded-2xl p-6">
+
+                <i data-lucide="{{ icone }}"
+                   class="w-6 h-6 text-[#B96349] shrink-0 mt-1"></i>
+
+                <div>
+
+                    <h3 class="font-bold text-lg mb-2">
+                        {{ titulo }}
+                    </h3>
+
+                    <p class="text-[#735F56] leading-relaxed">
+                        {{ descricao }}
+                    </p>
+
+                </div>
+
+            </div>
+
+            {% endfor %}
+
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- CONTRATAÇÃO -->
+<section class="max-w-4xl mx-auto px-6 py-24 text-center">
+
+    <h2 class="text-3xl md:text-4xl font-bold mb-6">
+        Quanto custa utilizar o Preparaí?
+    </h2>
+
+    <p class="text-lg text-[#735F56] leading-relaxed mb-10">
+        O Preparaí oferece 7 dias de teste gratuito e três
+        opções de contratação. Todos os planos incluem
+        as mesmas funcionalidades, variando apenas o
+        período de acesso.
+    </p>
+
+    <div class="grid sm:grid-cols-3 gap-5">
+
+        {% set planos = [
+            ('Essencial', '6 meses', '59,90'),
+            ('Completo', '12 meses', '89,90'),
+            ('Antecipado', '24 meses', '129,90')
+        ] %}
+
+        {% for nome, periodo, valor in planos %}
+
+        <div class="bg-white border border-[#EADDD5]
+                    rounded-2xl p-6">
+
+            <h3 class="font-bold text-xl mb-2">
+                {{ nome }}
+            </h3>
+
+            <p class="text-[#735F56] mb-4">
+                {{ periodo }} de acesso
+            </p>
+
+            <p class="text-3xl font-bold text-[#B96349]">
+                R$ {{ valor }}
+            </p>
+
+            <p class="text-sm text-[#8A756B] mt-2">
+                Pagamento único
+            </p>
+
+        </div>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+
+<!-- CTA FINAL -->
+<section class="max-w-6xl mx-auto px-6 mb-16">
+
+    <div class="bg-[#B96349] rounded-[32px]
+                px-6 py-16 md:py-20 text-center text-white">
+
+        <h2 class="text-3xl md:text-5xl font-bold mb-5">
+            Vai casar? Preparaí.
+        </h2>
+
+        <p class="text-white/90 text-lg max-w-xl mx-auto mb-8">
+            Comece a organizar seu casamento hoje e descubra
+            como o planejamento pode ser mais simples.
+        </p>
+
+        <a href="{{ url_for('cadastro') }}"
+           class="inline-block bg-white text-[#B96349]
+                  font-bold px-8 py-4 rounded-xl
+                  hover:bg-[#F8F1EA] transition">
+
+            Experimentar grátis por 7 dias
+
+        </a>
+
+        <p class="text-sm text-white/80 mt-4">
+            Sem mensalidade. Sem renovação automática.
+        </p>
+
+    </div>
+
+</section>
+
+{% endblock %}
