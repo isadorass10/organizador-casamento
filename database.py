@@ -5,7 +5,7 @@ from psycopg.rows import dict_row
 from dotenv import load_dotenv
 
 
-load_dotenv()
+load_dotenv(override=True)
 
 
 class DatabaseConnection:
@@ -29,6 +29,7 @@ class DatabaseConnection:
                 dbname=os.getenv("DB_NAME"),
                 user=os.getenv("DB_USER"),
                 password=os.getenv("DB_PASSWORD"),
+                sslmode="disable",
                 row_factory=dict_row,
             )
 

@@ -11,6 +11,10 @@ import os
 import math
 import resend
 import logging
+import requests
+import calendar
+import hmac
+from functools import wraps
 from datetime import datetime, date, timedelta
 from pathlib import Path
 from uuid import uuid4
@@ -53,6 +57,286 @@ AMBIENTE = os.getenv(
 ).lower()
 
 EM_PRODUCAO = AMBIENTE == "production"
+
+
+# ==========================================================
+# PLANOS PREPARAÍ
+# ==========================================================
+
+PLANOS = {
+    "6_meses": {
+        "nome": "6 meses",
+        "meses": 6,
+        "valor": 59.90,
+    },
+    "12_meses": {
+        "nome": "12 meses",
+        "meses": 12,
+        "valor": 89.90,
+    },
+    "24_meses": {
+        "nome": "24 meses",
+        "meses": 24,
+        "valor": 129.90,
+    },
+}
+
+# ==========================================================
+# ASAAS
+# ==========================================================
+
+ASAAS_API_URL = os.getenv(
+    "ASAAS_API_URL",
+    "https://api-sandbox.asaas.com/v3",
+).rstrip("/")
+
+ASAAS_API_KEY = os.getenv("ASAAS_API_KEY")
+ASAAS_WEBHOOK_TOKEN = os.getenv("ASAAS_WEBHOOK_TOKEN", "")
+
+
+def requisicao_asaas(metodo, endpoint, dados=None):
+    if not ASAAS_API_KEY:
+        raise RuntimeError(
+            "ASAAS_API_KEY não configurada."
+        )
+
+    url = f"{ASAAS_API_URL}/{endpoint.lstrip('/')}"
+
+    headers = {
+        "access_token": ASAAS_API_KEY,
+        "Content-Type": "application/json",
+        "User-Agent": "Preparaí",
+    }
+
+    resposta = requests.request(
+        method=metodo,
+        url=url,
+        headers=headers,
+        json=dados,
+        timeout=20,
+    )
+
+    if not resposta.ok:
+        try:
+            erro = resposta.json()
+        except ValueError:
+            erro = resposta.text
+
+        raise RuntimeError(
+            f"Erro Asaas ({resposta.status_code}): {erro}"
+        )
+
+    if not resposta.content:
+        return None
+
+    return resposta.json()
+
+
+def obter_ou_criar_cliente_asaas(usuario_id):
+    conn = get_db_connection()
+
+    try:
+        usuario = conn.execute("""
+            SELECT
+                id,
+                nome,
+                email,
+                cpf,
+                asaas_customer_id
+            FROM usuarios
+            WHERE id = ?
+        """, (
+            usuario_id,
+        )).fetchone()
+
+        if not usuario:
+            raise ValueError(
+                "Usuário não encontrado."
+            )
+
+        cpf = limpar_cpf(
+            usuario["cpf"]
+        )
+
+        if not cpf_valido(cpf):
+            raise ValueError(
+                "CPF não informado ou inválido."
+            )
+
+        dados_cliente = {
+            "name": usuario["nome"],
+            "email": usuario["email"],
+            "cpfCnpj": cpf,
+            "externalReference": str(usuario["id"]),
+        }
+
+        # ==================================================
+        # CLIENTE JÁ EXISTE NO ASAAS
+        # ==================================================
+
+        if usuario["asaas_customer_id"]:
+            asaas_customer_id = usuario[
+                "asaas_customer_id"
+            ]
+
+            requisicao_asaas(
+                "PUT",
+                f"customers/{asaas_customer_id}",
+                dados_cliente,
+            )
+
+            return asaas_customer_id
+
+        # ==================================================
+        # CRIA CLIENTE NO ASAAS
+        # ==================================================
+
+        cliente = requisicao_asaas(
+            "POST",
+            "customers",
+            dados_cliente,
+        )
+
+        asaas_customer_id = cliente.get("id")
+
+        if not asaas_customer_id:
+            raise RuntimeError(
+                "O Asaas não retornou o ID do cliente."
+            )
+
+        conn.execute("""
+            UPDATE usuarios
+            SET asaas_customer_id = ?
+            WHERE id = ?
+        """, (
+            asaas_customer_id,
+            usuario_id,
+        ))
+
+        conn.commit()
+
+        return asaas_customer_id
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        conn.close()
+
+
+def criar_cobranca_asaas(usuario_id, codigo_plano):
+    plano = PLANOS.get(codigo_plano)
+
+    if not plano:
+        raise ValueError("Plano inválido.")
+
+    conn = get_db_connection()
+
+    try:
+        pagamento_pendente = conn.execute("""
+            SELECT asaas_payment_id
+            FROM pagamentos
+            WHERE usuario_id = ?
+              AND plano = ?
+              AND status = 'PENDING'
+            ORDER BY id DESC
+            LIMIT 1
+        """, (usuario_id, codigo_plano)).fetchone()
+
+    finally:
+        conn.close()
+
+    # Reaproveita cobrança pendente, se ainda estiver válida no Asaas.
+    if pagamento_pendente and pagamento_pendente["asaas_payment_id"]:
+        cobranca_existente = requisicao_asaas(
+            "GET",
+            f"payments/{pagamento_pendente['asaas_payment_id']}"
+        )
+
+        if cobranca_existente.get("status") == "PENDING":
+            if cobranca_existente.get("invoiceUrl"):
+                return {
+                    "id": cobranca_existente["id"],
+                    "invoice_url": cobranca_existente["invoiceUrl"],
+                    "status": cobranca_existente.get("status"),
+                    "plano": codigo_plano,
+                    "valor": plano["valor"],
+                }
+
+    cliente_id = obter_ou_criar_cliente_asaas(usuario_id)
+
+    referencia = (
+        f"preparai-{usuario_id}-"
+        f"{codigo_plano}-{uuid4().hex}"
+    )
+
+    cobranca = requisicao_asaas(
+        "POST",
+        "payments",
+        {
+            "customer": cliente_id,
+            "billingType": "UNDEFINED",
+            "value": plano["valor"],
+            "dueDate": (
+                date.today() + timedelta(days=1)
+            ).isoformat(),
+            "description": f"Preparaí - Plano {plano['nome']}",
+            "externalReference": referencia,
+        },
+    )
+
+    if not cobranca.get("id"):
+        raise RuntimeError("O Asaas não retornou o ID da cobrança.")
+
+    if not cobranca.get("invoiceUrl"):
+        raise RuntimeError("O Asaas não retornou a URL de pagamento.")
+
+    conn = get_db_connection()
+
+    try:
+        conn.execute("""
+            INSERT INTO pagamentos (
+                usuario_id,
+                plano,
+                valor,
+                asaas_payment_id,
+                external_reference,
+                status
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (
+            usuario_id,
+            codigo_plano,
+            plano["valor"],
+            cobranca["id"],
+            referencia,
+            cobranca.get("status", "PENDING"),
+        ))
+
+        conn.commit()
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        conn.close()
+
+    return {
+        "id": cobranca["id"],
+        "invoice_url": cobranca["invoiceUrl"],
+        "status": cobranca.get("status"),
+        "external_reference": referencia,
+        "plano": codigo_plano,
+        "valor": plano["valor"],
+    }
+
+# ==========================================================
+# FLASK
+# ==========================================================
+
+app = Flask(__name__)
 
 # ==========================================================
 # FLASK
@@ -196,6 +480,114 @@ CATEGORIAS_PADRAO_FORNECEDOR = [
 # ==========================================================
 # HELPERS
 # ==========================================================
+def obter_acesso_usuario(usuario_id):
+    conn = get_db_connection()
+
+    try:
+        acesso_interno = conn.execute("""
+            SELECT
+                id,
+                plano,
+                status,
+                inicio_em,
+                fim_em
+            FROM assinaturas
+            WHERE usuario_id = ?
+              AND plano = 'interno'
+              AND status = 'ativo'
+            ORDER BY id DESC
+            LIMIT 1
+        """, (
+            usuario_id,
+        )).fetchone()
+
+        if acesso_interno:
+            return {
+                "tem_acesso": True,
+                "motivo": "interno",
+                "assinatura": acesso_interno
+            }
+
+        assinatura = conn.execute("""
+            SELECT
+                id,
+                plano,
+                status,
+                inicio_em,
+                fim_em
+            FROM assinaturas
+            WHERE usuario_id = ?
+              AND status IN ('trial', 'ativo')
+              AND inicio_em <= CURRENT_TIMESTAMP
+              AND fim_em > CURRENT_TIMESTAMP
+            ORDER BY fim_em DESC
+            LIMIT 1
+        """, (
+            usuario_id,
+        )).fetchone()
+
+        if assinatura:
+            return {
+                "tem_acesso": True,
+                "motivo": "ativo",
+                "assinatura": assinatura
+            }
+
+        ultima_assinatura = conn.execute("""
+            SELECT
+                id,
+                plano,
+                status,
+                inicio_em,
+                fim_em
+            FROM assinaturas
+            WHERE usuario_id = ?
+            ORDER BY fim_em DESC
+            LIMIT 1
+        """, (
+            usuario_id,
+        )).fetchone()
+
+        if not ultima_assinatura:
+            return {
+                "tem_acesso": False,
+                "motivo": "sem_assinatura",
+                "assinatura": None
+            }
+
+        if ultima_assinatura["fim_em"] <= datetime.now():
+            return {
+                "tem_acesso": False,
+                "motivo": "expirado",
+                "assinatura": ultima_assinatura
+            }
+
+        return {
+            "tem_acesso": False,
+            "motivo": "inativo",
+            "assinatura": ultima_assinatura
+        }
+
+    finally:
+        conn.close()
+
+def acesso_necessario(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if not usuario_logado():
+            return redirect(url_for("login"))
+        acesso = obter_acesso_usuario(
+            session["usuario_id"]
+        )
+
+        if not acesso["tem_acesso"]:
+            return redirect(
+                url_for("planos")
+            )
+
+        return f(*args, **kwargs)
+
+    return decorated_function
 
 def moeda_brl(valor):
 
@@ -903,6 +1295,29 @@ def cadastro():
                 categoria
             ))
 
+            # ==================================================
+        # CRIA O PERÍODO DE TESTE GRATUITO
+        # ==================================================
+
+        conn.execute("""
+            INSERT INTO assinaturas (
+                usuario_id,
+                plano,
+                status,
+                inicio_em,
+                fim_em
+            )
+            VALUES (
+                ?,
+                'trial',
+                'trial',
+                CURRENT_TIMESTAMP,
+                CURRENT_TIMESTAMP + INTERVAL '7 days'
+            )
+        """, (
+            usuario_id,
+        ))
+
         conn.commit()
 
     except Exception as erro:
@@ -1041,6 +1456,348 @@ def login():
         url_for("dashboard")
     )
 
+
+@app.route("/planos")
+def planos():
+    if not usuario_logado():
+        return redirect(url_for("login"))
+
+    acesso = obter_acesso_usuario(
+        session["usuario_id"]
+    )
+
+    return render_template(
+        "planos.html",
+        acesso=acesso
+    )
+def limpar_cpf(cpf):
+    if not cpf:
+        return ""
+
+    return "".join(
+        caractere
+        for caractere in cpf
+        if caractere.isdigit()
+    )
+
+
+def cpf_valido(cpf):
+    cpf = limpar_cpf(cpf)
+
+    if len(cpf) != 11:
+        return False
+
+    if cpf == cpf[0] * 11:
+        return False
+
+    # Primeiro dígito verificador
+    soma = sum(
+        int(cpf[i]) * (10 - i)
+        for i in range(9)
+    )
+
+    resto = (soma * 10) % 11
+    primeiro_digito = 0 if resto == 10 else resto
+
+    if primeiro_digito != int(cpf[9]):
+        return False
+
+    # Segundo dígito verificador
+    soma = sum(
+        int(cpf[i]) * (11 - i)
+        for i in range(10)
+    )
+
+    resto = (soma * 10) % 11
+    segundo_digito = 0 if resto == 10 else resto
+
+    return segundo_digito == int(cpf[10])
+
+@app.route(
+    "/iniciar-checkout/<codigo_plano>",
+    methods=["POST"],
+)
+def iniciar_checkout(codigo_plano):
+    if not usuario_logado():
+        return redirect(
+            url_for("login")
+        )
+
+    plano = PLANOS.get(codigo_plano)
+
+    if not plano:
+        flash(
+            "Plano inválido.",
+            "erro"
+        )
+
+        return redirect(
+            url_for("planos")
+        )
+
+    cpf = limpar_cpf(
+        request.form.get("cpf", "")
+    )
+
+    if not cpf_valido(cpf):
+        flash(
+            "Informe um CPF válido para continuar.",
+            "erro"
+        )
+
+        return redirect(
+            url_for("planos")
+        )
+
+    conn = get_db_connection()
+
+    try:
+        conn.execute("""
+            UPDATE usuarios
+            SET cpf = ?
+            WHERE id = ?
+        """, (
+            cpf,
+            session["usuario_id"],
+        ))
+
+        conn.commit()
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        conn.close()
+
+    try:
+        cobranca = criar_cobranca_asaas(
+            session["usuario_id"],
+            codigo_plano,
+        )
+
+    except Exception as erro:
+        app.logger.exception(
+            "Erro ao criar cobrança no Asaas."
+        )
+
+        flash(
+            "Não foi possível iniciar o pagamento. Tente novamente.",
+            "erro"
+        )
+
+        return redirect(
+            url_for("planos")
+        )
+
+    return redirect(
+        cobranca["invoice_url"]
+    )
+
+
+@app.route("/webhooks/asaas", methods=["POST"])
+@csrf.exempt
+def webhook_asaas():
+    # Valida o token enviado pelo Asaas
+    token_recebido = request.headers.get("asaas-access-token", "")
+
+    if not ASAAS_WEBHOOK_TOKEN:
+        app.logger.error("Token do webhook não configurado.")
+        return {"erro": "Webhook não configurado."}, 503
+
+    if not hmac.compare_digest(
+        token_recebido,
+        ASAAS_WEBHOOK_TOKEN
+    ):
+        app.logger.warning("Webhook Asaas recebido com token inválido.")
+        return {"erro": "Não autorizado."}, 401
+
+    dados = request.get_json(silent=True)
+
+    if not dados:
+        return {"erro": "Payload inválido."}, 400
+
+    evento_id = dados.get("id")
+    evento = dados.get("event")
+    pagamento = dados.get("payment") or {}
+    asaas_payment_id = pagamento.get("id")
+
+    if not evento_id or not evento or not asaas_payment_id:
+        return {"erro": "Evento inválido."}, 400
+
+    conn = get_db_connection()
+
+    try:
+        # Localiza o pagamento registrado pelo Preparaí
+        pagamento_db = conn.execute("""
+            SELECT id, usuario_id, plano
+            FROM pagamentos
+            WHERE asaas_payment_id = ?
+            LIMIT 1
+        """, (asaas_payment_id,)).fetchone()
+
+        if not pagamento_db:
+            conn.rollback()
+            app.logger.error(
+                "Pagamento não encontrado: %s",
+                asaas_payment_id
+            )
+            return {"erro": "Pagamento não encontrado."}, 404
+
+        # Registra o evento e impede processamento duplicado
+        resultado = conn.execute("""
+            INSERT INTO asaas_webhook_eventos (
+                evento_id,
+                asaas_payment_id,
+                tipo_evento
+            )
+            VALUES (?, ?, ?)
+            ON CONFLICT (evento_id) DO NOTHING
+        """, (
+            evento_id,
+            asaas_payment_id,
+            evento
+        ))
+
+        if resultado.rowcount == 0:
+            conn.rollback()
+            return {
+                "recebido": True,
+                "duplicado": True
+            }, 200
+
+        # Atualiza o status do pagamento
+        status_pagamento = pagamento.get("status")
+
+        if not status_pagamento:
+            status_pagamento = {
+                "PAYMENT_CONFIRMED": "CONFIRMED",
+                "PAYMENT_RECEIVED": "RECEIVED",
+                "PAYMENT_OVERDUE": "OVERDUE",
+                "PAYMENT_REFUNDED": "REFUNDED",
+                "PAYMENT_DELETED": "DELETED",
+            }.get(evento, evento)
+
+        conn.execute("""
+            UPDATE pagamentos
+            SET status = ?
+            WHERE id = ?
+        """, (
+            status_pagamento,
+            pagamento_db["id"]
+        ))
+
+          # Estorno: cancela somente a assinatura
+        # vinculada ao pagamento correspondente.
+        if evento == "PAYMENT_REFUNDED":
+            conn.execute("""
+                UPDATE assinaturas
+                SET status = 'cancelado'
+                WHERE pagamento_id = ?
+                  AND status = 'ativo'
+            """, (
+                pagamento_db["id"],
+            ))
+
+        # Cartão: libera após confirmação.
+        # Pix e boleto: libera após recebimento.
+        if (
+            evento == "PAYMENT_RECEIVED"
+            or (
+                evento == "PAYMENT_CONFIRMED"
+                and pagamento.get("billingType") == "CREDIT_CARD"
+            )
+        ):
+
+            plano = PLANOS.get(pagamento_db["plano"])
+
+            if not plano:
+                raise ValueError(
+                    "Plano não encontrado para o pagamento."
+                )
+
+            agora = datetime.now()
+
+            # Busca o vencimento mais distante das assinaturas ativas
+            ultima_validade = conn.execute("""
+                SELECT MAX(fim_em) AS fim_em
+                FROM assinaturas
+                WHERE usuario_id = ?
+                  AND status = 'ativo'
+                  AND fim_em > ?
+            """, (
+                pagamento_db["usuario_id"],
+                agora
+            )).fetchone()
+
+            inicio_em = agora
+
+            if ultima_validade and ultima_validade["fim_em"]:
+                inicio_em = max(agora, ultima_validade["fim_em"])
+
+            meses = plano["meses"]
+
+            # Calcula a validade usando meses de calendário
+            mes_calculado = inicio_em.month - 1 + meses
+            ano_final = inicio_em.year + mes_calculado // 12
+            mes_final = mes_calculado % 12 + 1
+
+            dia_final = min(
+                inicio_em.day,
+                calendar.monthrange(ano_final, mes_final)[1]
+            )
+
+            fim_em = inicio_em.replace(
+                year=ano_final,
+                month=mes_final,
+                day=dia_final
+            )
+
+            # O pagamento_id único impede assinaturas duplicadas
+            conn.execute("""
+                INSERT INTO assinaturas (
+                    usuario_id,
+                    plano,
+                    status,
+                    inicio_em,
+                    fim_em,
+                    pagamento_id
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT DO NOTHING
+            """, (
+                pagamento_db["usuario_id"],
+                pagamento_db["plano"],
+                "ativo",
+                inicio_em,
+                fim_em,
+                pagamento_db["id"]
+            ))
+
+        conn.commit()
+
+        app.logger.info(
+            "Webhook Asaas processado: evento=%s pagamento=%s",
+            evento,
+            asaas_payment_id
+        )
+
+        return {
+            "recebido": True,
+            "evento": evento,
+            "pagamento": asaas_payment_id
+        }, 200
+
+    except Exception:
+        conn.rollback()
+        app.logger.exception(
+            "Erro ao processar webhook do Asaas."
+        )
+        return {"erro": "Erro ao processar webhook."}, 500
+
+    finally:
+        conn.close()
+
 # ==========================================================
 # LOGOUT
 # ==========================================================
@@ -1056,6 +1813,7 @@ def logout():
 # ==========================================================
 
 @app.route("/dashboard")
+@acesso_necessario
 def dashboard():
 
     if not usuario_logado():
@@ -1415,6 +2173,7 @@ def dashboard():
 # ==========================================================
 
 @app.route("/perfil-casamento")
+@acesso_necessario
 def perfil_casamento():
 
     if not usuario_logado():
@@ -1460,6 +2219,7 @@ def perfil_casamento():
     "/salvar-perfil-casamento",
     methods=["POST"]
 )
+@acesso_necessario
 def salvar_perfil_casamento():
 
     if not usuario_logado():
@@ -1614,6 +2374,7 @@ def salvar_perfil_casamento():
     "/salvar-data-casamento",
     methods=["POST"]
 )
+@acesso_necessario
 def salvar_data_casamento():
 
     if not usuario_logado():
@@ -1675,6 +2436,7 @@ def salvar_data_casamento():
     "/upload-foto-casal",
     methods=["POST"]
 )
+@acesso_necessario
 def upload_foto_casal():
 
     if not usuario_logado():
@@ -1761,6 +2523,7 @@ def upload_foto_casal():
     )
 
 @app.route("/checklist")
+@acesso_necessario
 def checklist():
 
     if not usuario_logado():
@@ -1906,6 +2669,7 @@ def add_tarefa():
     )
 
 @app.route("/toggle-tarefa/<int:id>", methods=["POST"])
+@acesso_necessario
 def toggle_tarefa(id):
     if "usuario_id" not in session:
         return redirect(url_for("login"))
@@ -1947,6 +2711,7 @@ def toggle_tarefa(id):
     return redirect(url_for("checklist"))
 
 @app.route("/excluir-tarefa/<int:id>", methods=["POST"])
+@acesso_necessario
 def excluir_tarefa(id):
     if "usuario_id" not in session:
         return redirect(url_for("login"))
@@ -1974,6 +2739,7 @@ def excluir_tarefa(id):
 # =========================================================
 
 @app.route("/convidados")
+@acesso_necessario
 def convidados():
     if "usuario_id" not in session:
         return redirect(url_for("login"))
@@ -2025,6 +2791,7 @@ def convidados():
     )
 
 @app.route("/add-convidado", methods=["POST"])
+@acesso_necessario
 def add_convidado():
     if "usuario_id" not in session:
         return redirect(url_for("login"))
@@ -2086,6 +2853,7 @@ def add_convidado():
     return redirect(url_for("convidados"))
 
 @app.route("/update-convidado/<int:id>", methods=["POST"])
+@acesso_necessario
 def update_convidado(id):
     if "usuario_id" not in session:
         return redirect(url_for("login"))
@@ -2163,6 +2931,7 @@ def update_convidado(id):
     return redirect(url_for("convidados"))
 
 @app.route("/delete-convidado/<int:id>", methods=["POST"])
+@acesso_necessario
 def delete_convidado(id):
     if "usuario_id" not in session:
         return redirect(url_for("login"))
@@ -2186,6 +2955,7 @@ def delete_convidado(id):
     return redirect(url_for("convidados"))
 
 @app.route("/fornecedores")
+@acesso_necessario
 def fornecedores():
 
     if not usuario_logado():
@@ -2266,6 +3036,7 @@ def fornecedores():
     "/add-fornecedor",
     methods=["POST"]
 )
+@acesso_necessario
 def add_fornecedor():
     if not usuario_logado():
         return redirect(
@@ -2514,6 +3285,7 @@ def add_fornecedor():
     "/editar-fornecedor/<int:id>",
     methods=["POST"]
 )
+@acesso_necessario
 def editar_fornecedor(id):
     if not usuario_logado():
         return redirect(
@@ -2750,6 +3522,7 @@ def editar_fornecedor(id):
     "/delete-fornecedor/<int:id>",
     methods=["POST"]
 )
+@acesso_necessario
 def delete_fornecedor(id):
     if not usuario_logado():
         return redirect(
@@ -2869,6 +3642,7 @@ def delete_fornecedor(id):
     "/acrescentar-pagamento/<int:id>",
     methods=["POST"]
 )
+@acesso_necessario
 def acrescentar_pagamento(id):
     if not usuario_logado():
         return redirect(
@@ -3056,6 +3830,7 @@ def acrescentar_pagamento(id):
 @app.route(
     "/historico-pagamentos/<int:id>"
 )
+@acesso_necessario
 def historico_pagamentos(id):
 
     if not usuario_logado():
@@ -3175,6 +3950,7 @@ def historico_pagamentos(id):
     "/adicionar-pagamento-planejado/<int:id>",
     methods=["POST"]
 )
+@acesso_necessario
 def adicionar_pagamento_planejado(id):
 
     if not usuario_logado():
@@ -3355,6 +4131,7 @@ def adicionar_pagamento_planejado(id):
     "/editar-pagamento-planejado/<int:id>",
     methods=["POST"]
 )
+@acesso_necessario
 def editar_pagamento_planejado(id):
     if not usuario_logado():
         return redirect(
@@ -3554,6 +4331,7 @@ def editar_pagamento_planejado(id):
     "/excluir-pagamento-planejado/<int:id>",
     methods=["POST"]
 )
+@acesso_necessario
 def excluir_pagamento_planejado(id):
     if not usuario_logado():
         return redirect(
@@ -3679,6 +4457,7 @@ def excluir_pagamento_planejado(id):
     "/registrar-planejado-como-pago/<int:id>",
     methods=["POST"]
 )
+@acesso_necessario
 def registrar_planejado_como_pago(id):
     if not usuario_logado():
         return redirect(
@@ -3913,6 +4692,7 @@ def registrar_planejado_como_pago(id):
     "/adicionar-categoria-fornecedor",
     methods=["POST"]
 )
+@acesso_necessario
 def adicionar_categoria_fornecedor():
 
     if not usuario_logado():
@@ -4025,6 +4805,7 @@ def adicionar_categoria_fornecedor():
     "/editar-categoria-fornecedor/<int:id>",
     methods=["POST"]
 )
+@acesso_necessario
 def editar_categoria_fornecedor(id):
 
     if not usuario_logado():
@@ -4163,6 +4944,7 @@ def editar_categoria_fornecedor(id):
     "/excluir-categoria-fornecedor/<int:id>",
     methods=["POST"]
 )
+@acesso_necessario
 def excluir_categoria_fornecedor(id):
     if not usuario_logado():
         return redirect(
@@ -4275,6 +5057,7 @@ def excluir_categoria_fornecedor(id):
     )
 
 @app.route("/financeiro")
+@acesso_necessario
 def financeiro():
 
     if not usuario_logado():
@@ -4500,6 +5283,7 @@ def financeiro():
     )
 
 @app.route("/onboarding")
+@acesso_necessario
 def onboarding():
 
     if not usuario_logado():
@@ -4542,6 +5326,7 @@ def onboarding():
     "/salvar-onboarding",
     methods=["POST"]
 )
+@acesso_necessario
 def salvar_onboarding():
 
     if not usuario_logado():
