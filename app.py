@@ -5555,9 +5555,16 @@ def data_br(valor):
     except (ValueError, TypeError):
         return str(valor)
 
+APP_VERSION = (
+    Path(__file__).resolve().parent / "VERSION"
+).read_text(encoding="ascii").strip()
+
 @app.context_processor
 def contexto_usuario():
-    return {"usuario_nome": session.get("usuario_nome", "")}
+    return {
+        "usuario_nome": session.get("usuario_nome", ""),
+        "app_version": APP_VERSION
+    }
 
 @app.route("/minha-conta")
 def minha_conta():
