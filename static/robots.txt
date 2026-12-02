@@ -1,0 +1,36 @@
+User-agent: *
+Allow: /$
+Allow: /static/brand/
+Allow: /robots.txt
+Allow: /sitemap.xml
+
+Disallow: /redefinir-senha
+Disallow: /dashboard
+Disallow: /perfil-casamento
+Disallow: /checklist
+Disallow: /convidados
+Disallow: /fornecedores
+Disallow: /financeiro
+Disallow: /historico-pagamentos
+Disallow: /minha-conta
+Disallow: /onboarding
+Disallow: /planos
+Disallow: /iniciar-checkout
+Disallow: /webhooks/
+Disallow: /logout
+Disallow: /static/uploads/
+Disallow: /salvar-
+Disallow: /add-
+Disallow: /update-
+Disallow: /delete-
+Disallow: /editar-
+Disallow: /excluir-
+Disallow: /adicionar-
+Disallow: /acrescentar-
+Disallow: /registrar-
+Disallow: /toggle-
+Disallow: /upload-
+Disallow: /atualizar-
+Disallow: /alterar-
+
+Sitemap: https://usepreparai.com.br/sitemap.xml

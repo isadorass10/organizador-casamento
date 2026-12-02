@@ -1,6 +1,24 @@
 ﻿# Changelog - Preparaí
 
 Todas as alterações relevantes do Preparaí serão registradas neste documento.
+## [0.9.1] - SEO e posicionamento digital
+
+### Melhorias
+- Otimização do título e da meta description.
+- Configuração de URL canonical.
+- Inclusão de Open Graph e Twitter Cards.
+- Implementação de dados estruturados JSON-LD.
+- Criação do robots.txt e sitemap.xml.
+- Configuração de diretivas de indexação.
+- Otimização dos títulos e conteúdos da Landing Page.
+- Ampliação e atualização das perguntas frequentes.
+- Padronização do posicionamento do Preparaí como plataforma online de planejamento de casamento.
+
+### Correções
+- Correção das informações sobre os períodos de acesso.
+- Adequação das informações comerciais aos planos vigentes.
+- Correção da hierarquia semântica dos títulos da Landing Page.
+
 
 ## [0.9.0] - Pré-lançamento
 

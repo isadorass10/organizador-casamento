@@ -398,6 +398,13 @@ app.config.update(
 @app.after_request
 def adicionar_headers_seguranca(response):
 
+        # SEO - Indexacao apenas de conteudo publico
+    if (
+        request.path not in ("/", "/robots.txt", "/sitemap.xml")
+        and not request.path.startswith("/static/brand/")
+    ):
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
+
     # Impede que o navegador tente interpretar um arquivo
     # como um tipo de conteúdo diferente do informado.
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -680,6 +687,15 @@ def usuario_logado():
 @app.route("/")
 def index():
     return render_template("index.html")
+
+@app.route("/robots.txt")
+def robots_txt():
+    return app.send_static_file("robots.txt")
+
+@app.route("/sitemap.xml")
+def sitemap_xml():
+    return app.send_static_file("sitemap.xml")
+
 @app.route(
     "/redefinir-senha/<token>",
     methods=["GET", "POST"]
