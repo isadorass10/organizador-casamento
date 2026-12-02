@@ -1,6 +1,23 @@
 ﻿# Changelog - Preparaí
 
 Todas as alterações relevantes do Preparaí serão registradas neste documento.
+## [0.9.2.1] - 2026-12-02
+
+### Segurança
+- Bloqueio temporário de novas contratações.
+- Controle do checkout por variável de ambiente CHECKOUT_HABILITADO.
+- Controle independente do webhook por variável ASAAS_WEBHOOK_HABILITADO.
+- Bloqueio padrão quando as variáveis não estiverem configuradas.
+
+### Interface
+- Desabilitação temporária dos botões de contratação.
+- Exibição da mensagem "Em breve" nos três planos.
+
+### Validações
+- Testes de bloqueio do checkout e webhook aprovados.
+- Renderização dos botões desabilitados validada.
+- Validação visual no navegador pendente.
+
 ## [0.9.2] - 2026-12-02
 
 ### Adicionado

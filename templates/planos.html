@@ -286,7 +286,8 @@
                     </ul>
 
 
-                    <button
+                    {% if checkout_habilitado %}
+<button
                         type="button"
                         onclick="abrirModalCpf(
                             '6_meses',
@@ -302,6 +303,12 @@
                             class="w-4 h-4"
                         ></i>
                     </button>
+{% else %}
+<button type="button" disabled class="mt-8 w-full inline-flex items-center justify-center gap-2 bg-[#F4E4DC] text-[#8A756B] font-semibold py-3.5 rounded-2xl cursor-not-allowed">
+    <i data-lucide="clock" class="w-4 h-4"></i>
+    Em breve
+</button>
+{% endif %}
 
                 </article>
 
@@ -430,7 +437,8 @@
                     </ul>
 
 
-                    <button
+                    {% if checkout_habilitado %}
+<button
                         type="button"
                         onclick="abrirModalCpf(
                             '12_meses',
@@ -446,6 +454,12 @@
                             class="w-4 h-4"
                         ></i>
                     </button>
+{% else %}
+<button type="button" disabled class="mt-8 w-full inline-flex items-center justify-center gap-2 bg-[#F4E4DC] text-[#8A756B] font-semibold py-3.5 rounded-2xl cursor-not-allowed">
+    <i data-lucide="clock" class="w-4 h-4"></i>
+    Em breve
+</button>
+{% endif %}
 
                 </article>
 
@@ -567,7 +581,8 @@
                     </ul>
 
 
-                    <button
+                    {% if checkout_habilitado %}
+<button
                         type="button"
                         onclick="abrirModalCpf(
                             '24_meses',
@@ -583,6 +598,12 @@
                             class="w-4 h-4"
                         ></i>
                     </button>
+{% else %}
+<button type="button" disabled class="mt-8 w-full inline-flex items-center justify-center gap-2 bg-[#F4E4DC] text-[#8A756B] font-semibold py-3.5 rounded-2xl cursor-not-allowed">
+    <i data-lucide="clock" class="w-4 h-4"></i>
+    Em breve
+</button>
+{% endif %}
 
                 </article>
 

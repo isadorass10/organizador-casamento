@@ -1585,11 +1585,16 @@ def planos():
     acesso = obter_acesso_usuario(
         session["usuario_id"]
     )
+    checkout_habilitado = (
+        os.getenv("CHECKOUT_HABILITADO", "false").strip().lower() == "true"
+    )
 
     return render_template(
         "planos.html",
-        acesso=acesso
+        acesso=acesso,
+        checkout_habilitado=checkout_habilitado
     )
+
 def limpar_cpf(cpf):
     if not cpf:
         return ""
@@ -1642,6 +1647,13 @@ def iniciar_checkout(codigo_plano):
         return redirect(
             url_for("login")
         )
+
+    if os.getenv("CHECKOUT_HABILITADO", "false").strip().lower() != "true":
+        flash(
+            "As contratações estarão disponíveis em breve.",
+            "erro"
+        )
+        return redirect(url_for("planos"))
 
     plano = PLANOS.get(codigo_plano)
 
@@ -1718,6 +1730,9 @@ def iniciar_checkout(codigo_plano):
 @app.route("/webhooks/asaas", methods=["POST"])
 @csrf.exempt
 def webhook_asaas():
+    if os.getenv("ASAAS_WEBHOOK_HABILITADO", "false").strip().lower() != "true":
+        return {"erro": "Webhook temporariamente desabilitado."}, 503
+
     # Valida o token enviado pelo Asaas
     token_recebido = request.headers.get("asaas-access-token", "")
 
