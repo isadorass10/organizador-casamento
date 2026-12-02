@@ -402,7 +402,7 @@
 <!-- PREÇO -->
 <section class="bg-[#F8F1EA] rounded-[32px] px-6 py-20">
 
-    <div class="max-w-3xl mx-auto text-center">
+    <div class="max-w-6xl mx-auto text-center">
 
         <p class="text-sm uppercase tracking-[0.2em]
                   font-semibold text-[#B96349] mb-4">
@@ -411,57 +411,103 @@
 
         <h2 class="text-3xl md:text-4xl font-bold
                    text-[#4A3027] mb-4">
-            Um pagamento.<br>
-            O casamento inteiro.
+            Cada casamento tem seu tempo.<br>
+            Seu planejamento também.
         </h2>
 
-        <p class="text-[#735F56] mb-8">
-            Sem mensalidade e sem precisar renovar no meio do planejamento.
+        <p class="text-[#735F56] mb-12">
+            Escolha o plano ideal para sua jornada.
+            Pagamento único, sem mensalidades
+            e sem renovação automática.
         </p>
 
+        <div class="grid grid-cols-1 md:grid-cols-3
+                    gap-6 items-stretch">
 
-        <div class="bg-white max-w-md mx-auto rounded-[28px]
-                    border border-[#E5D5CB] p-8 shadow-sm">
+            {% for nome, periodo, valor, mensal, descricao, destaque in [
+                ('Essencial', '6 meses', '59,90', '9,98',
+                 'Para quem está mais perto do grande dia.', false),
+                ('Completo', '12 meses', '89,90', '7,49',
+                 'Para planejar cada detalhe com tranquilidade.', true),
+                ('Antecipado', '24 meses', '129,90', '5,41',
+                 'Para quem gosta de organizar tudo com antecedência.', false)
+            ] %}
 
-            <p class="text-sm text-[#8A756B] mb-2">
-                Preço especial de lançamento
-            </p>
+            <div class="relative bg-white rounded-[28px]
+                        p-8 flex flex-col shadow-sm
+                        {% if destaque %}
+                            border-2 border-[#B96349]
+                        {% else %}
+                            border border-[#E5D5CB]
+                        {% endif %}">
 
-            <div class="flex justify-center items-end gap-2 mb-2">
-
-                <span class="text-5xl font-bold text-[#4A3027]">
-                    R$ 97,90
+                {% if destaque %}
+                <span class="absolute -top-4 left-1/2
+                             -translate-x-1/2 bg-[#B96349]
+                             text-white text-xs font-semibold
+                             px-5 py-2 rounded-full whitespace-nowrap">
+                    Recomendado
                 </span>
+                {% endif %}
+
+                <h3 class="text-xl font-bold text-[#4A3027] mb-1">
+                    {{ nome }}
+                </h3>
+
+                <p class="text-[#8A756B] mb-5">
+                    {{ periodo }} de acesso
+                </p>
+
+                <p class="text-4xl font-bold text-[#4A3027] mb-2">
+                    R$ {{ valor }}
+                </p>
+
+                <p class="text-sm text-[#8A756B]">
+                    Pagamento único
+                </p>
+
+                <p class="text-xs text-[#B96349] mt-2 mb-6">
+                    Equivale a R$ {{ mensal }}/mês
+                </p>
+
+                <p class="text-sm text-[#735F56] mb-6 min-h-[40px]">
+                    {{ descricao }}
+                </p>
+
+                <div class="border-t border-[#E5D5CB] pt-6
+                            text-left space-y-3 mb-8 text-[#654F45]">
+
+                    <p>✓ Checklist completo</p>
+                    <p>✓ Gestão de convidados</p>
+                    <p>✓ Fornecedores e pagamentos</p>
+                    <p>✓ Planejamento financeiro</p>
+                    <p>✓ Todas as funcionalidades</p>
+
+                </div>
+
+                <a href="{{ url_for('cadastro') }}"
+                   class="block mt-auto bg-[#B96349]
+                          text-white font-semibold px-6 py-4
+                          rounded-2xl hover:bg-[#A6533C]
+                          transition">
+                    Começar meu planejamento
+                </a>
 
             </div>
 
-            <p class="text-[#8A756B] mb-7">
-                pagamento único
+            {% endfor %}
+
+        </div>
+
+        <div class="mt-10">
+            <p class="font-semibold text-[#4A3027]">
+                Experimente gratuitamente por 7 dias.
             </p>
 
-
-            <div class="text-left space-y-3 mb-8 text-[#654F45]">
-
-                <p>✓ Checklist completo</p>
-                <p>✓ Gestão de convidados</p>
-                <p>✓ Fornecedores e pagamentos</p>
-                <p>✓ Planejamento financeiro</p>
-                <p>✓ Acesso durante todo o planejamento</p>
-
-            </div>
-
-
-            <a href="{{ url_for('cadastro') }}"
-               class="block bg-[#B96349] text-white font-semibold
-                      px-6 py-4 rounded-2xl hover:bg-[#A6533C]
-                      transition">
-                Começar meu planejamento
-            </a>
-
-            <p class="text-xs text-[#9A8378] mt-4">
-                Acesso até 10 dias após a data do casamento cadastrada.
+            <p class="text-sm text-[#8A756B] mt-2">
+                Sem compromisso. Escolha seu plano
+                quando estiver pronta.
             </p>
-
         </div>
 
     </div>
@@ -492,8 +538,10 @@
             </summary>
 
             <p class="mt-3 text-[#735F56]">
-                Não. O acesso é feito através de um único pagamento.
-            </p>
+             Você pode escolher entre 6, 12 ou 24 meses de acesso,
+                de acordo com o tempo de planejamento do seu casamento.
+            Todos os planos incluem as mesmas funcionalidades.
+        </p>
 
         </details>
 
@@ -526,6 +574,22 @@
             </p>
 
         </details>
+
+        <details class="bg-white border border-[#EADDD5]
+                rounded-2xl p-5">
+
+    <summary class="font-semibold text-[#4A3027] cursor-pointer">
+        Posso experimentar antes de contratar?
+    </summary>
+
+    <p class="mt-3 text-[#735F56]">
+        Sim! Você tem 7 dias gratuitos para conhecer
+        todas as funcionalidades do Preparaí.
+        Após esse período, basta escolher o plano
+        que melhor se encaixa no seu planejamento.
+    </p>
+
+</details>
 
     </div>
 
