@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+
+{% block titulo %}Termos de Uso — Preparaí{% endblock %}
+
+{% block meta_description %}Conheça os Termos de Uso do Preparaí, incluindo as condições de acesso, contratação de planos e responsabilidades na plataforma.{% endblock %}
+
+{% block dados_estruturados %}
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "@id": "https://usepreparai.com.br/termos-de-uso#webpage",
+    "url": "https://usepreparai.com.br/termos-de-uso",
+    "name": {{ self.titulo() | striptags | tojson }},
+    "description": {{ self.meta_description() | striptags | tojson }},
+    "inLanguage": "pt-BR"
+}
+</script>
+{% endblock %}
+
+{% block conteudo %}
+<article class="max-w-3xl mx-auto px-6 py-12 md:py-20 space-y-8 leading-relaxed text-[#4A3027]">
+  <header class="space-y-4">
+    <h1 class="text-3xl md:text-5xl font-bold leading-tight">Termos de Uso — Preparaí</h1>
+    <p class="text-sm font-semibold text-[#934731]">{% if not vigencia_documentos %}Minuta · {% endif %}Versão {{ versao_termos }}</p>
+    <p class="text-sm">Data de vigência: {{ vigencia_documentos or 'a definir na publicação' }}.</p>
+  </header>
+
+  <p>Seja bem-vindo ao Preparaí!</p>
+  <p>Estes Termos de Uso estabelecem as condições para acesso e utilização da nossa plataforma online de planejamento de casamentos.</p>
+  <p>Ao aceitar estes Termos, o usuário concorda com as condições de utilização descritas neste documento.</p>
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">1. Identificação da plataforma</h2>
+    <p>O Preparaí é uma plataforma online de organização e planejamento de casamentos.</p>
+    <p><strong>Responsável pela plataforma:</strong></p>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Razão social: 52.071.353 ISADORA SILVA SEVERINO</li>
+      <li>CNPJ: 52.071.353/0001-86</li>
+      <li>Site: <a class="text-[#934731] underline break-words" href="https://usepreparai.com.br">https://usepreparai.com.br</a></li>
+      <li>E-mail: <a class="text-[#934731] underline break-words" href="mailto:contato@usepreparai.com.br">contato@usepreparai.com.br</a></li>
+    </ul>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">2. Objeto dos serviços</h2>
+    <p>O Preparaí disponibiliza ferramentas digitais destinadas à organização de casamentos, incluindo:</p>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Painel de acompanhamento do planejamento;</li>
+      <li>Gerenciamento de convidados;</li>
+      <li>Controle de confirmação de presença;</li>
+      <li>Gerenciamento de fornecedores;</li>
+      <li>Organização de tarefas e checklist;</li>
+      <li>Controle financeiro;</li>
+      <li>Histórico de pagamentos;</li>
+      <li>Planejamento de pagamentos futuros.</li>
+    </ul>
+    <p>A plataforma possui caráter organizacional e não atua como cerimonialista, assessoria de casamento, instituição financeira ou intermediadora da contratação de fornecedores.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">3. Cadastro e conta de usuário</h2>
+    <p>Para utilizar as funcionalidades restritas, o usuário deverá realizar seu cadastro e fornecer informações verdadeiras e atualizadas.</p>
+    <p>O acesso às funcionalidades restritas de planejamento exige autenticação, confirmação do endereço de e-mail cadastrado e aceite dos Termos de Uso vigentes. O acesso também observa as condições do período gratuito ou do plano aplicável. Os canais de atendimento e de exercício de direitos permanecem disponíveis.</p>
+    <p>O cadastro é destinado a pessoas maiores de 18 anos e legalmente capazes.</p>
+    <p>O usuário deverá manter suas credenciais de acesso em segurança e comunicar ao Preparaí qualquer suspeita de utilização indevida de sua conta.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">4. Período gratuito de utilização</h2>
+    <p>O Preparaí disponibiliza um período gratuito de 7 dias corridos, contado a partir da criação da conta, mesmo que o e-mail ainda não tenha sido confirmado.</p>
+    <p>Após concluir os requisitos de acesso, o usuário poderá utilizar as funcionalidades disponíveis pelo tempo restante do período gratuito. A confirmação do e-mail não reinicia nem prorroga esse período.</p>
+    <p>O encerramento do período gratuito não gera cobrança automática nem obrigação de contratação.</p>
+    <p>Após o vencimento, o acesso às funcionalidades de planejamento poderá ser restringido.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">5. Planos e contratação</h2>
+    <p>Quando as contratações comerciais estiverem disponíveis, o Preparaí oferecerá planos com diferentes períodos de acesso:</p>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Plano Essencial: 6 meses;</li>
+      <li>Plano Completo: 12 meses;</li>
+      <li>Plano Antecipado: 24 meses.</li>
+    </ul>
+    <p>Os valores e as condições comerciais serão apresentados antes da confirmação da contratação.</p>
+    <p>A contratação será realizada mediante pagamento único, correspondente ao período escolhido.</p>
+    <p>Não haverá renovação ou cobrança automática ao término da vigência.</p>
+    <p>Eventuais alterações de preços não modificarão retroativamente as condições dos planos já contratados.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">6. Pagamentos</h2>
+    <p>Os pagamentos referentes à contratação dos planos serão processados por meio do Asaas.</p>
+    <p>A disponibilização do acesso contratado estará condicionada à confirmação do pagamento, conforme a modalidade utilizada.</p>
+    <p>O usuário deverá fornecer informações corretas para o processamento da cobrança.</p>
+    <p>As condições de cancelamento, arrependimento e reembolso estão disponíveis na <a class="text-[#934731] underline break-words" href="{{ url_for('cancelamento') }}">Política de Cancelamento e Reembolso</a>, respeitados os direitos previstos na legislação aplicável.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">7. Vencimento e renovação do acesso</h2>
+    <p>Ao término do período contratado, o acesso às funcionalidades restritas poderá ser interrompido.</p>
+    <p>O usuário poderá contratar um novo plano, conforme as condições comerciais disponíveis.</p>
+    <p>O vencimento do acesso não implica necessariamente a exclusão imediata das informações cadastradas.</p>
+    <p>O tratamento e a conservação dessas informações observarão a <a class="text-[#934731] underline break-words" href="{{ url_for('privacidade') }}">Política de Privacidade</a> e a legislação aplicável.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">8. Responsabilidades do usuário</h2>
+    <p>O usuário compromete-se a:</p>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Utilizar a plataforma para finalidades legítimas;</li>
+      <li>Fornecer informações verdadeiras e atualizadas;</li>
+      <li>Proteger suas credenciais de acesso;</li>
+      <li>Respeitar a privacidade das pessoas cadastradas;</li>
+      <li>Não inserir conteúdos ilícitos ou ofensivos;</li>
+      <li>Não tentar acessar informações pertencentes a outros usuários;</li>
+      <li>Não explorar vulnerabilidades ou comprometer a segurança da plataforma;</li>
+      <li>Não utilizar mecanismos automatizados de acesso abusivo ou não autorizado.</li>
+    </ul>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">9. Responsabilidades do Preparaí</h2>
+    <p>O Preparaí compromete-se a:</p>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Disponibilizar os serviços conforme as condições contratadas;</li>
+      <li>Adotar medidas técnicas destinadas à segurança das informações;</li>
+      <li>Realizar manutenções e melhorias necessárias;</li>
+      <li>Disponibilizar um canal de atendimento;</li>
+      <li>Respeitar os direitos dos consumidores e dos titulares de dados pessoais.</li>
+    </ul>
+    <p>Eventuais limitações de responsabilidade previstas nestes Termos não afastam as obrigações legais do Preparaí.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">10. Informações financeiras e fornecedores</h2>
+    <p>As ferramentas financeiras disponibilizadas possuem finalidade de planejamento e organização.</p>
+    <p>O registro de um pagamento na plataforma não representa a realização de uma transferência financeira ao fornecedor.</p>
+    <p>O Preparaí não participa diretamente das negociações, contratações ou pagamentos realizados entre usuários e fornecedores de serviços para casamentos.</p>
+    <p>A plataforma não garante a qualidade dos serviços prestados por fornecedores cadastrados pelos próprios usuários.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">11. Disponibilidade e manutenção</h2>
+    <p>O Preparaí poderá realizar manutenções preventivas, corretivas e evolutivas para melhorar a segurança e a qualidade dos serviços.</p>
+    <p>Durante essas atividades, determinadas funcionalidades poderão apresentar indisponibilidade temporária.</p>
+    <p>Sempre que possível, manutenções programadas que afetem significativamente a utilização serão comunicadas previamente.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">12. Suspensão e encerramento de contas</h2>
+    <p>O acesso poderá ser suspenso ou restringido em situações justificadas, incluindo:</p>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Utilização indevida da plataforma;</li>
+      <li>Tentativas de fraude;</li>
+      <li>Violações de segurança;</li>
+      <li>Descumprimento relevante destes Termos;</li>
+      <li>Determinação legal ou judicial.</li>
+    </ul>
+    <p>As medidas adotadas deverão ser proporcionais às circunstâncias, respeitando os direitos do usuário.</p>
+    <p>O usuário pode solicitar a exclusão em <a class="text-[#934731] underline" href="{{ url_for('minha_conta') }}">Minha Conta</a>, na opção <a class="text-[#934731] underline" href="{{ url_for('solicitar_exclusao_conta') }}">Solicitar exclusão de conta</a>, ou entrar em contato pelo canal oficial de atendimento. O formulário exige confirmação da senha atual e, após o registro, apresenta um protocolo para acompanhamento.</p>
+    <p>O pedido é analisado manualmente em até 15 dias corridos. Esse prazo operacional não limita direitos nem altera os prazos legais aplicáveis. A solicitação de exclusão não cancela um plano nem aciona reembolso automaticamente.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">13. Propriedade intelectual</h2>
+    <p>A marca Preparaí, sua identidade visual, interface, código-fonte, conteúdos próprios e demais elementos da plataforma são protegidos pela legislação aplicável à propriedade intelectual.</p>
+    <p>A contratação de um plano concede ao usuário o direito limitado de utilização da plataforma durante o período contratado.</p>
+    <p>As informações e conteúdos inseridos legitimamente pelo usuário permanecem sujeitos aos direitos de seus respectivos titulares.</p>
+    <p>O Preparaí poderá tratar essas informações na medida necessária à prestação dos serviços, conforme sua <a class="text-[#934731] underline break-words" href="{{ url_for('privacidade') }}">Política de Privacidade</a>.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">14. Privacidade e proteção de dados</h2>
+    <p>O tratamento de dados pessoais observará a <a class="text-[#934731] underline break-words" href="{{ url_for('privacidade') }}">Política de Privacidade</a> do Preparaí e a Lei Geral de Proteção de Dados Pessoais.</p>
+    <p>A <a class="text-[#934731] underline break-words" href="{{ url_for('privacidade') }}">Política de Privacidade</a> apresenta as informações sobre coleta, utilização, compartilhamento, armazenamento e direitos dos titulares.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">15. Alterações nos Termos de Uso</h2>
+    <p>Estes Termos poderão ser atualizados em razão de alterações legais, operacionais ou comerciais.</p>
+    <p>Alterações relevantes serão comunicadas pelos meios adequados.</p>
+    <p>As atualizações não afastarão os direitos adquiridos pelos usuários nem modificarão unilateralmente condições contratuais em desacordo com a legislação.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">16. Atendimento e suporte</h2>
+    <p>O usuário poderá entrar em contato com o Preparaí para esclarecer dúvidas, comunicar problemas ou apresentar solicitações relacionadas à plataforma.</p>
+    <p><strong>Canal oficial de atendimento:</strong> <a class="text-[#934731] underline break-words" href="mailto:contato@usepreparai.com.br">contato@usepreparai.com.br</a></p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">17. Legislação aplicável</h2>
+    <p>Estes Termos são regidos pela legislação brasileira, especialmente pelo Código de Defesa do Consumidor, pelo Marco Civil da Internet e pela Lei Geral de Proteção de Dados Pessoais, quando aplicáveis.</p>
+    <p>Eventuais conflitos poderão ser submetidos aos órgãos competentes, respeitado o direito do consumidor de recorrer ao foro de seu domicílio, conforme a legislação.</p>
+  </section>
+
+  <p>Preparaí — Menos planilhas. Mais momentos.</p>
+</article>
+{% endblock %}

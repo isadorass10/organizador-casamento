@@ -1,0 +1,35 @@
+# Migration 011 · Controle de retenção
+
+A 011 classifica contas, calcula a previsão e mantém o histórico de preparação dos avisos. A aplicação e o procedimento local desta etapa não enviam avisos, não executam exclusão ou anonimização e não instalam agendamentos. O histórico contém vínculos, datas e códigos de resultado. Desde o Pacote 02, o comando emite apenas o resumo técnico. O destinatário e o conteúdo ficam restritos ao retorno em memória da preparação bem-sucedida.
+
+## Baseline e fusos históricos
+
+1. Confira o histórico das migrations 008, 009 e 010. Em um banco autorizado, execute `migrations/preflight-011-readonly.sql` com `psql -X -v ON_ERROR_STOP=1`. O preflight é somente leitura. Para reproduzir toda a sequência no PostgreSQL 18 descartável, use `pwsh -File tests/validar_aceites_local.ps1 -IncluirRetencao`.
+2. Em preparação para uma publicação autorizada, aplique a 011 antes de executar o dry run atualizado ou o preparador. Preserve tabelas e histórico já gravado em eventual reversão. Restrinja o acesso aos relatórios e use credenciais operacionais próprias.
+3. Valide a origem de `assinaturas.inicio_em` e `fim_em` por ambiente e período. O trial usa o relógio da sessão do banco no cadastro e o pagamento usa o relógio local do processo no webhook. Os campos legados são `timestamp without time zone`. Informe fusos IANA explícitos por origem somente se representarem aquele histórico de forma inequívoca. Se houver fuso desconhecido, misturado, ambiguidade histórica ou importação sem procedência, deixe o fuso da origem em branco e encaminhe os casos para revisão. A consulta interpreta os valores na leitura e preserva os registros históricos. O calendário operacional é `America/Sao_Paulo`, e os novos instantes são `timestamptz`.
+
+## Simulação e preparação
+
+- Rode `psql -X -v ON_ERROR_STOP=1 -f retencao_dry_run.sql` em conexão autorizada. Opcionalmente, passe `-v fuso_trial=FUSO_VALIDADO -v fuso_pago=FUSO_VALIDADO`. O dry run roda em transação somente leitura, lista os motivos de bloqueio sem nomes ou e-mails e mostra os instantes em UTC. `previsao_se_preparado_agora` é uma simulação. A previsão gravada em cada tentativa aparece em coluna própria.
+- Trials verificáveis usam 90 dias e planos pagos confirmados e vinculados usam 180. Quando os dois históricos coexistem, vale o prazo de retenção mais longo. A janela abre 30 dias antes do limite mínimo. Se a janela já estiver aberta, uma preparação tardia prevê pelo menos mais 30 dias corridos. A data calculada não libera qualquer ação destrutiva e não comprova aviso ao titular.
+- Mantenha fora da fila contas internas ativas, assinaturas vigentes ou futuras, solicitações de exclusão pendentes e casos de revisão. Pagamentos sem vínculo confirmado, estornos, planos ou estados desconhecidos, datas invertidas, ausência de assinatura e campos legados preenchidos exigem triagem. Um pedido encerrado manualmente deixa de suspender a classificação por vencimento.
+- Para validar a preparação em um ambiente autorizado, execute `python -m retencao ID_DA_CONTA --fuso-trial FUSO_VALIDADO --fuso-pago FUSO_VALIDADO`, omitindo a opção de origem não validada. Configure a conexão explicitamente em `PREPARAI_RETENCAO_DSN`. O comando reconsulta o estado atual, com trava por conta durante a preparação, e guarda até três tentativas por ciclo. Um erro de destinatário ou de composição deixa um código de falha para revisão e nova tentativa manual. Um sucesso encerra as tentativas desse ciclo. Uma divergência de prazo para a mesma assinatura fica em `revisao_ciclo`.
+- Trate o retorno em memória com destinatário e mensagem como dado pessoal. Um rascunho preparado não é confirmação de envio. O histórico fica preservado se uma renovação, um pedido manual ou outra mudança bloquear a conta. Nunca use uma saída antiga como fila de envio. Antes de uma futura integração, valide a elegibilidade e o endereço novamente no momento de envio, trate a corrida com eventos comerciais e registre a aceitação pelo provedor, as falhas de transporte e o início efetivo do prazo de aviso. A preparação atual registra somente falhas da própria preparação.
+
+## Inventário de dependências na baseline com 008–011
+
+| Tabelas ou arquivos | Vínculos e cuidado operacional |
+| --- | --- |
+| `usuarios` | Raiz de identidade, acesso, CPF e identificador de cliente do Asaas. Separar atributos da conta dos registros necessários para obrigações fiscais, financeiras e contratuais. |
+| `assinaturas`, `pagamentos`, `asaas_webhook_eventos` | Assinaturas e pagamentos referenciam usuários com cascata. A FK composta da 008 vincula a assinatura ao pagamento do mesmo usuário e plano. Eventos se correlacionam logicamente pelo identificador Asaas, sem FK direta. Avaliar preservação e reconciliação antes de qualquer ação futura. |
+| `casamentos`, `tarefas`, `convidados`, `categorias_fornecedor`, `fornecedores` | Referenciam usuários com cascata. Desde a 008, a categoria do fornecedor pertence ao mesmo usuário, e sua remoção anula apenas a coluna `categoria_id`. Convidados e fornecedores podem conter dados de terceiros. |
+| `historico_pagamento`, `pagamentos_planejados` | Referenciam fornecedores com cascata. São lançamentos do planejamento. Validar a natureza e as necessidades de conservação antes de qualquer expurgo futuro, separadamente da cobrança do Preparaí. |
+| `aceites_termos` | A 009 vincula os aceites ao usuário sem cascata. Conservar conforme finalidade e política aprovadas. O FK restringe futura remoção física sem procedimento próprio. |
+| `solicitacoes_exclusao_conta` | A 010 mantém protocolo e data do pedido. A FK usa `ON DELETE SET NULL`. Pedidos pendentes são manuais e bloqueiam a preparação de aviso por vencimento. |
+| `retencao_avisos`, `retencao_aviso_tentativas` | O aviso referencia usuário e a assinatura mais recente sem cascata. As tentativas referenciam o aviso sem cascata. Definir a retenção do histórico operacional antes de qualquer rotina destrutiva. |
+| `static/uploads` | O upload grava arquivos com prefixo do usuário e UUID. A referência em uso é `casamentos.foto_capa`, e `usuarios.foto_casal` é um campo legado a conferir. Substituir uma foto pode deixar arquivos anteriores sem referência. Inventariar o armazenamento efetivo, arquivos órfãos, backups e cópias antes de qualquer tratamento, verificando a associação de cada arquivo. O dry run não acessa o armazenamento. |
+| Backups e integrações | Inventariar dumps, volumes, restaurações e dados fora do banco (Asaas, e-mail e outros operadores de fato utilizados). A aplicação da 011 não cobre expurgo de cópias ou de prestadores. |
+
+## Pendências operacionais e jurídicas
+
+Valide os fusos históricos, os casos legados e a matriz de dados a preservar com os responsáveis. O controle de 90/180 dias é uma regra de conta por vencimento. A definição dos prazos fiscais, financeiros, probatórios, de logs e de backups requer validação própria. Aprove a minuta da Política de Privacidade antes de publicar. Qualquer envio, agendamento ou eliminação futura exige implementação e validação apartadas.

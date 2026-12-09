@@ -1,0 +1,67 @@
+\set ON_ERROR_STOP on
+\set ECHO none
+\set VERBOSITY terse
+\getenv alvo PREPARAI_CONTA_ALVO
+\getenv chave PREPARAI_COMPARACAO_CHAVE
+\if :{?alvo}
+\else
+DO $$ BEGIN RAISE EXCEPTION 'PARADA: alvo ausente'; END $$;
+\endif
+\if :{?chave}
+\else
+DO $$ BEGIN RAISE EXCEPTION 'PARADA: chave de comparação ausente'; END $$;
+\endif
+
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL TIME ZONE 'UTC';
+WITH candidatos AS (
+    SELECT u.* FROM public.usuarios u WHERE lower(u.email) = lower(:'alvo')
+), dados AS (
+    SELECT u.id, to_jsonb(u) - 'email_verificado_em' AS usuario,
+        (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM public.casamentos c WHERE c.usuario_id = u.id) AS casamento,
+        (SELECT jsonb_agg(to_jsonb(a) ORDER BY a.id) FROM public.assinaturas a WHERE a.usuario_id = u.id) AS assinaturas,
+        (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM public.convidados c WHERE c.usuario_id = u.id) AS convidados,
+        (SELECT jsonb_agg(to_jsonb(t) ORDER BY t.id) FROM public.tarefas t WHERE t.usuario_id = u.id) AS tarefas,
+        (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id) FROM public.categorias_fornecedor c WHERE c.usuario_id = u.id) AS categorias,
+        (SELECT jsonb_agg(to_jsonb(f) ORDER BY f.id) FROM public.fornecedores f WHERE f.usuario_id = u.id) AS fornecedores,
+        (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM public.pagamentos p WHERE p.usuario_id = u.id) AS cobrancas,
+        (SELECT jsonb_agg(to_jsonb(h) ORDER BY h.id) FROM public.historico_pagamento h
+         JOIN public.fornecedores f ON f.id = h.fornecedor_id WHERE f.usuario_id = u.id) AS historico,
+        (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.id) FROM public.pagamentos_planejados p
+         JOIN public.fornecedores f ON f.id = p.fornecedor_id WHERE f.usuario_id = u.id) AS planejados
+    FROM candidatos u
+)
+SELECT
+    (length(:'chave') >= 64 AND (SELECT count(*) FROM dados) = 1
+        AND EXISTS (SELECT 1 FROM dados d WHERE jsonb_array_length(d.casamento) = 1)
+        AND EXISTS (
+            SELECT 1 FROM dados d JOIN public.assinaturas s ON s.usuario_id = d.id
+            WHERE s.plano = 'interno' AND s.status = 'ativo'
+        )) AS conta_ok,
+    encode(sha256(convert_to(:'chave' || ':' ||
+        COALESCE((SELECT jsonb_agg(to_jsonb(d) ORDER BY d.id)::text FROM dados d), '[]'),
+        'UTF8')), 'hex') AS conta_impressao
+\gset
+ROLLBACK;
+\unset alvo
+\unset chave
+
+\if :conta_ok
+\else
+DO $$ BEGIN RAISE EXCEPTION 'PARADA: identificação, acesso interno ou vínculo do casamento divergente'; END $$;
+\endif
+
+\if :{?conta_referencia}
+SELECT (:'conta_referencia' = :'conta_impressao') AS conta_preservada
+\gset
+\unset conta_impressao
+\if :conta_preservada
+\echo APROVADO: conta interna e dados comparados preservados
+\else
+DO $$ BEGIN RAISE EXCEPTION 'PARADA: houve mudança no conjunto comparado'; END $$;
+\endif
+\else
+\set conta_referencia :conta_impressao
+\unset conta_impressao
+\echo APROVADO: referência privada registrada nesta sessão
+\endif

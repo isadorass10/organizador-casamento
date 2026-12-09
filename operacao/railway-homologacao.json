@@ -1,0 +1,15 @@
+{
+  "environmentId": "9d982f42-698e-4b51-8f38-cc2d112b907e",
+  "serviceId": "e77210f2-03cb-46f7-98a9-54ebe3c3f0d2",
+  "serviceInstanceUpdate": {
+    "dockerfilePath": "operacao/Dockerfile.homologacao",
+    "startCommand": "python -m operacao.homologacao_runtime",
+    "healthcheckPath": "/_railway/ready",
+    "healthcheckTimeout": 180,
+    "numReplicas": 1
+  },
+  "serviceInstanceLimitsUpdate": {
+    "memoryGB": 0.384,
+    "vCPUs": 0.25
+  }
+}

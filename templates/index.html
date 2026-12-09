@@ -45,7 +45,11 @@
             </div>
 
             <p class="mt-5 text-sm text-[#8A756B]">
+                {% if checkout_habilitado %}
                 Um único pagamento. Sem mensalidade.
+                {% else %}
+                Experimente por 7 dias. Novas contratações estão temporariamente indisponíveis.
+                {% endif %}
             </p>
 
         </div>
@@ -417,9 +421,13 @@
         </h2>
 
         <p class="text-[#735F56] mb-12">
+            {% if checkout_habilitado %}
             Escolha o plano ideal para sua jornada.
             Pagamento único, sem mensalidades
             e sem renovação automática.
+            {% else %}
+            Novas contratações estão temporariamente indisponíveis. Confira abaixo os valores de referência dos planos.
+            {% endif %}
         </p>
 
         <div class="grid grid-cols-1 md:grid-cols-3
@@ -506,8 +514,11 @@
             </p>
 
             <p class="text-sm text-[#8A756B] mt-2">
-                Sem compromisso. Escolha seu plano
-                quando estiver pronta.
+                {% if checkout_habilitado %}
+                Sem compromisso. Escolha seu plano quando estiver pronta.
+                {% else %}
+                O período de teste não gera cobrança.
+                {% endif %}
             </p>
         </div>
 
@@ -562,8 +573,7 @@
             <p class="mt-3 text-[#735F56]">
                 Não. O Preparaí funciona com pagamento único,
                 sem mensalidades e sem renovação automática.
-                Você escolhe o período de acesso que melhor
-                atende ao seu planejamento.
+                {% if not checkout_habilitado %}Novas contratações estão temporariamente indisponíveis.{% endif %}
             </p>
         </details>
 
@@ -587,9 +597,8 @@
             </summary>
 
             <p class="mt-3 text-[#735F56]">
-                Você pode escolher entre 6, 12 ou 24 meses
-                de acesso, de acordo com o tempo de
-                planejamento do seu casamento.
+                Os planos têm duração de 6, 12 ou 24 meses.
+                {% if not checkout_habilitado %}Novas contratações estão temporariamente indisponíveis.{% endif %}
             </p>
         </details>
 
@@ -625,8 +634,12 @@
             <p class="mt-3 text-[#735F56]">
                 Sim! Você tem 7 dias gratuitos para conhecer
                 todas as funcionalidades do Preparaí.
+                {% if checkout_habilitado %}
                 Após esse período, basta escolher o plano
                 que melhor se encaixa no seu planejamento.
+                {% else %}
+                As novas contratações estão temporariamente indisponíveis.
+                {% endif %}
             </p>
         </details>
 

@@ -4,14 +4,16 @@ Substitua o app.py do projeto por este arquivo. Mantenha o database.py,
 database.db, .env (SECRET_KEY) e os templates existentes, incluindo
 templates/onboarding.html. Dependências: Flask e python-dotenv.
 As tabelas são as já utilizadas no projeto; este arquivo não recria o banco.
-Fluxo: cadastro -> sessão autenticada -> onboarding -> dashboard.
+Fluxo: cadastro -> confirmação de e-mail -> onboarding -> dashboard.
 """
 
 import os
+import sys
 import math
 import resend
 import logging
 import requests
+import secrets
 import calendar
 import hmac
 from functools import wraps
@@ -21,14 +23,11 @@ from conteudo_blog import ARTIGOS
 from flask import abort
 from pathlib import Path
 from uuid import uuid4
-from flask_limiter import Limiter
-from flask_limiter.util import get_remote_address
 from flask_wtf.csrf import CSRFProtect
-from itsdangerous import URLSafeTimedSerializer, SignatureExpired, BadSignature
-from dotenv import load_dotenv
+from psycopg.errors import UniqueViolation
 
 from flask import (
-    Flask,
+    g,
     render_template,
     request,
     redirect,
@@ -42,24 +41,22 @@ from werkzeug.security import (
     check_password_hash
 )
 
-from werkzeug.utils import secure_filename
-
-from database import get_db_connection
+from database import get_db_connection, producao
+from infra_seguranca import LIMITES, ROTAS_AUTH, LimitadorAutenticacao, cabecalhos_http, configurar_proxies
+from privacidade_operacional import (
+    AcessoLocalSemDados, ErroAsaas, FlaskPreparaI, registrar_evento, segmentos_url,
+)
+from seguranca_auth import (
+    configurar_origem, consumir_token, criar_sessao, gerar_token, hash_segredo,
+    normalizar_email, revogar_credenciais, senha_confere, sessao_ativa, usuario_bloqueado,
+)
 # ==========================================================
 # CONFIGURAÇÕES
 # ==========================================================
 
 BASE_DIR = Path(__file__).resolve().parent
 
-# Carrega as variáveis do arquivo .env
-load_dotenv(BASE_DIR / ".env")
-
-AMBIENTE = os.getenv(
-    "FLASK_ENV",
-    "development"
-).lower()
-
-EM_PRODUCAO = AMBIENTE == "production"
+EM_PRODUCAO = producao()
 
 
 # ==========================================================
@@ -99,9 +96,7 @@ ASAAS_WEBHOOK_TOKEN = os.getenv("ASAAS_WEBHOOK_TOKEN", "")
 
 def requisicao_asaas(metodo, endpoint, dados=None):
     if not ASAAS_API_KEY:
-        raise RuntimeError(
-            "ASAAS_API_KEY não configurada."
-        )
+        raise ErroAsaas("asaas_sem_credencial")
 
     url = f"{ASAAS_API_URL}/{endpoint.lstrip('/')}"
 
@@ -111,28 +106,28 @@ def requisicao_asaas(metodo, endpoint, dados=None):
         "User-Agent": "Preparaí",
     }
 
-    resposta = requests.request(
-        method=metodo,
-        url=url,
-        headers=headers,
-        json=dados,
-        timeout=20,
-    )
+    try:
+        resposta = requests.request(
+            method=metodo, url=url, headers=headers, json=dados, timeout=20,
+        )
+    except requests.Timeout:
+        raise ErroAsaas("asaas_timeout") from None
+    except requests.RequestException:
+        raise ErroAsaas("asaas_transporte") from None
 
     if not resposta.ok:
-        try:
-            erro = resposta.json()
-        except ValueError:
-            erro = resposta.text
-
-        raise RuntimeError(
-            f"Erro Asaas ({resposta.status_code}): {erro}"
-        )
+        raise ErroAsaas("asaas_http", resposta.status_code)
 
     if not resposta.content:
         return None
 
-    return resposta.json()
+    try:
+        dados = resposta.json()
+    except ValueError:
+        raise ErroAsaas("asaas_resposta_invalida", resposta.status_code) from None
+    if not isinstance(dados, dict):
+        raise ErroAsaas("asaas_resposta_invalida", resposta.status_code)
+    return dados
 
 
 def obter_ou_criar_cliente_asaas(usuario_id):
@@ -314,7 +309,7 @@ def criar_cobranca_asaas(usuario_id, codigo_plano):
             plano["valor"],
             cobranca["id"],
             referencia,
-            cobranca.get("status", "PENDING"),
+            cobranca.get("status") or "PENDING",
         ))
 
         conn.commit()
@@ -339,13 +334,23 @@ def criar_cobranca_asaas(usuario_id, codigo_plano):
 # FLASK
 # ==========================================================
 
-app = Flask(__name__)
+app = FlaskPreparaI(__name__)
 
-# ==========================================================
-# FLASK
-# ==========================================================
 
-app = Flask(__name__)
+@app.before_request
+def bloquear_uploads_antigos():
+    segmentos = segmentos_url(request.path)
+    if segmentos is None or (segmentos[:1] == ["static"] and "uploads" in segmentos[1:]):
+        abort(404)
+
+
+@app.before_request
+def exigir_https_autenticacao():
+    if EM_PRODUCAO and not request.is_secure and (
+        request.endpoint in ROTAS_AUTH or request.endpoint in LIMITES
+        or session.get("segredo_sessao")
+    ):
+        return {"erro": "Esta operação exige HTTPS."}, 400
 
 # =========================================================
 # LOGS
@@ -358,14 +363,7 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
-redis_url = os.getenv("REDIS_URL")
-
-limiter = Limiter(
-    key_func=get_remote_address,
-    app=app,
-    default_limits=[],
-    storage_uri=redis_url if redis_url else "memory://"
-)
+limiter = LimitadorAutenticacao(EM_PRODUCAO)
 app.secret_key = os.getenv("SECRET_KEY")
 
 if not app.secret_key:
@@ -382,6 +380,8 @@ csrf = CSRFProtect(app)
 # =========================================================
 
 app.config.update(
+    DEBUG=False,
+    PROPAGATE_EXCEPTIONS=False,
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
 
@@ -393,15 +393,23 @@ app.config.update(
     # Tempo máximo da sessão autenticada.
     PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
 )
+configurar_origem(app, EM_PRODUCAO)
+configurar_proxies(app)
 
 # =========================================================
 # HEADERS DE SEGURANÇA
 # =========================================================
+VERSAO_TERMOS = "1.0"
+VERSAO_PRIVACIDADE = "1.2"
+
 PAGINAS_PUBLICAS = (
     "/",
     "/sobre",
     "/funcionalidades",
     "/blog",
+    "/politica-de-privacidade",
+    "/termos-de-uso",
+    "/politica-de-cancelamento-e-reembolso",
 
     *(
         f"/funcionalidades/{slug}"
@@ -434,20 +442,18 @@ def adicionar_headers_seguranca(response):
     response.headers["X-Frame-Options"] = "DENY"
 
     # Controla o envio de informações de origem para outros sites.
-    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
 
     # Desativa APIs do navegador que o Preparaí não utiliza.
     response.headers["Permissions-Policy"] = (
         "camera=(), microphone=(), geolocation=()"
     )
 
-    # HSTS somente em produção, onde usamos HTTPS.
-    if EM_PRODUCAO:
-        response.headers["Strict-Transport-Security"] = (
-            "max-age=31536000; includeSubDomains"
-        )
-
-    return response
+    if "correlacao_privacidade" in g:
+        response.headers["X-Request-ID"] = g.correlacao_privacidade
+    return cabecalhos_http(
+        response, EM_PRODUCAO, (*PAGINAS_PUBLICAS, "/robots.txt", "/sitemap.xml"),
+    )
 # ==========================================================
 # RESEND
 # ==========================================================
@@ -461,31 +467,8 @@ if not RESEND_API_KEY:
 
 resend.api_key = RESEND_API_KEY
 
-serializer = URLSafeTimedSerializer (app.secret_key)
-
-UPLOAD_FOLDER = (
-    BASE_DIR
-    / "static"
-    / "uploads"
-)
-
-UPLOAD_FOLDER.mkdir(
-    parents=True,
-    exist_ok=True
-)
-
-app.config["UPLOAD_FOLDER"] = str(
-    UPLOAD_FOLDER
-)
-# Limite máximo para uploads: 5 MB
+# Limite global para corpos de requisições.
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
-
-EXTENSOES_PERMITIDAS = {
-    "png",
-    "jpg",
-    "jpeg",
-    "webp"
-}
 
 CATEGORIAS_PADRAO_FORNECEDOR = [
     "Espaço",
@@ -681,24 +664,161 @@ def converter_valor_brl(valor):
         raise ValueError("Informe um valor finito.")
     return round(numero, 2)
 
-def arquivo_permitido(nome_arquivo):
-
-    return (
-        "."
-        in nome_arquivo
-        and
-        nome_arquivo
-        .rsplit(".", 1)[1]
-        .lower()
-        in EXTENSOES_PERMITIDAS
-    )
-
 def usuario_logado():
+    return g.get("usuario_auth") is not None
 
+
+def iniciar_sessao(usuario, segredo, *, onboarding=False):
+    session.clear()
+    session.permanent = True
+    session["segredo_sessao"] = segredo
+    session["usuario_id"] = usuario["id"]
+    session["usuario_nome"] = usuario["nome"]
+    if onboarding:
+        session["onboarding_apos_verificacao"] = True
+
+
+@app.before_request
+def carregar_sessao_auth():
+    if request.endpoint in (None, "static"):
+        return
+    segredo = hash_segredo(session.get("segredo_sessao"))
+    if segredo is None:
+        if "usuario_id" in session or "segredo_sessao" in session:
+            session.clear()
+        return
+
+    conn = get_db_connection()
+    try:
+        usuario = conn.execute("""
+            SELECT u.id, u.nome, u.email_verificado_em
+            FROM public.sessoes_auth s JOIN public.usuarios u ON u.id = s.usuario_id
+            WHERE s.segredo_hash = ? AND s.revogada_em IS NULL
+              AND s.expira_em > statement_timestamp()
+        """, (segredo,)).fetchone()
+    finally:
+        conn.close()
+    if not usuario:
+        session.clear()
+        return
+    g.usuario_auth = usuario
+    if session.get("usuario_id") != usuario["id"] or session.get("usuario_nome") != usuario["nome"]:
+        session["usuario_id"] = usuario["id"]
+        session["usuario_nome"] = usuario["nome"]
+
+def formulario_aceite_valido():
     return (
-        "usuario_id"
-        in session
+        request.form.getlist("aceite_termos") == ["sim"]
+        and request.form.getlist("versao_termos") == [VERSAO_TERMOS]
+        and request.form.getlist("versao_privacidade") == [VERSAO_PRIVACIDADE]
     )
+
+
+def registrar_aceite(conn, usuario_id):
+    conn.execute("""
+        INSERT INTO public.aceites_termos (usuario_id, versao_termos, versao_privacidade)
+        VALUES (?, ?, ?)
+        ON CONFLICT (usuario_id, versao_termos) DO NOTHING
+    """, (usuario_id, VERSAO_TERMOS, VERSAO_PRIVACIDADE))
+
+
+ENDPOINTS_LIVRES_DO_ACEITE = {
+    "aceitar_termos", "logout", "esqueci_senha", "redefinir_senha",
+    "robots_txt", "sitemap_xml", "static", "webhook_asaas", "solicitar_exclusao_conta",
+    "verificar_email", "confirmar_email", "confirmar_alteracao_email",
+}
+
+ENDPOINTS_DE_CONTA_NAO_VERIFICADA = {"minha_conta", "atualizar_conta", "alterar_senha"}
+
+
+def conta_para_limite():
+    if request.endpoint in {"cadastro", "login", "esqueci_senha"}:
+        email = request.form.get("email", "").strip().lower()
+        return f"email:{email}" if email else None
+    if request.endpoint == "redefinir_senha":
+        segredo = hash_segredo(request.form.get("token"))
+        if not segredo:
+            return None
+        conn = get_db_connection()
+        try:
+            token = conn.execute("""
+                SELECT usuario_id FROM public.tokens_auth
+                WHERE segredo_hash = ? AND finalidade = 'redefinir_senha'
+            """, (segredo,)).fetchone()
+        finally:
+            conn.close()
+        return f"id:{token['usuario_id']}" if token else None
+    usuario = g.get("usuario_auth")
+    return f"id:{usuario['id']}" if usuario else None
+
+
+@app.before_request
+def limitar_autenticacao():
+    return limiter.verificar(conta_para_limite)
+
+
+@app.before_request
+def exigir_aceite_dos_termos():
+    if (
+        not usuario_logado()
+        or request.endpoint is None
+        or request.path in PAGINAS_PUBLICAS
+        or request.endpoint in ENDPOINTS_LIVRES_DO_ACEITE
+    ):
+        return
+
+    if g.usuario_auth["email_verificado_em"] is None:
+        if request.endpoint in ENDPOINTS_DE_CONTA_NAO_VERIFICADA:
+            return
+        return redirect(url_for("verificar_email"), code=303)
+
+    conn = get_db_connection()
+    try:
+        aceite = conn.execute("""
+            SELECT 1 FROM public.aceites_termos
+            WHERE usuario_id = ? AND versao_termos = ?
+        """, (session["usuario_id"], VERSAO_TERMOS)).fetchone()
+    finally:
+        conn.close()
+
+    if aceite is None:
+        return redirect(url_for("aceitar_termos"), code=303)
+
+
+@app.route("/aceitar-termos", methods=["GET", "POST"])
+def aceitar_termos():
+    if not usuario_logado():
+        return redirect(url_for("login"))
+
+    conn = get_db_connection()
+    try:
+        usuario = conn.execute("""
+            SELECT EXISTS (
+                SELECT 1 FROM public.aceites_termos
+                WHERE usuario_id = usuarios.id AND versao_termos = ?
+            ) AS aceitou
+            FROM public.usuarios
+            WHERE id = ?
+        """, (VERSAO_TERMOS, session["usuario_id"])).fetchone()
+
+        if usuario is None:
+            session.clear()
+            return redirect(url_for("login"))
+        if usuario["aceitou"]:
+            return redirect(url_for("dashboard"), code=303)
+        if request.method == "POST":
+            if not formulario_aceite_valido():
+                flash("Confira as versões atuais e marque o campo de aceite.", "erro")
+                return redirect(url_for("aceitar_termos"), code=303)
+
+            registrar_aceite(conn, session["usuario_id"])
+            conn.commit()
+            return redirect(url_for("dashboard"), code=303)
+    finally:
+        conn.close()
+
+    return render_template("aceitar_termos.html")
+
 
 # ==========================================================
 # INÍCIO
@@ -711,6 +831,19 @@ def index():
 @app.route("/sobre")
 def sobre():
     return render_template("sobre.html")
+
+@app.route("/politica-de-privacidade")
+def privacidade():
+    return render_template("privacidade.html")
+
+@app.route("/termos-de-uso")
+def termos():
+    return render_template("termos.html")
+
+
+@app.route("/politica-de-cancelamento-e-reembolso")
+def cancelamento():
+    return render_template("cancelamento.html")
 
 @app.route("/funcionalidades")
 def funcionalidades():
@@ -800,484 +933,191 @@ def sitemap_xml():
 
     return Response(xml, mimetype="application/xml")
 
-@app.route(
-    "/redefinir-senha/<token>",
-    methods=["GET", "POST"]
-)
-def redefinir_senha(token):
-
-    # =========================================================
-    # 1. VALIDAR O TOKEN
-    # =========================================================
-
+def enviar_email_auth(destino, assunto, texto):
     try:
-        dados_token = serializer.loads(
-            token,
-            salt="recuperacao-senha",
-            max_age=1800  # 30 minutos
-        )
-
-    except SignatureExpired:
-
-        flash(
-            "Este link de recuperação expirou. Solicite um novo.",
-            "erro"
-        )
-
-        return redirect(
-            url_for("esqueci_senha")
-        )
-
-    except BadSignature:
-
-        flash(
-            "Este link de recuperação é inválido.",
-            "erro"
-        )
-
-        return redirect(
-            url_for("esqueci_senha")
-        )
+        resposta = resend.Emails.send({
+            "from": "Preparaí <noreply@usepreparai.com.br>",
+            "reply_to": "contato@usepreparai.com.br",
+            "to": [destino],
+            "subject": assunto,
+            "text": texto,
+        })
+        if resposta.get("id"):
+            return True
+    except Exception:
+        # Exceções do provedor podem conter o conteúdo da mensagem.
+        pass
+    registrar_evento(logger, "email_de_seguranca_falhou", nivel=logging.WARNING)
+    return False
 
 
-    # =========================================================
-    # 2. PEGAR OS DADOS SALVOS NO TOKEN
-    # =========================================================
-
-    usuario_id = dados_token.get("usuario_id")
-    senha_versao_token = dados_token.get("senha_versao")
-
-
-    if (
-        not usuario_id
-        or senha_versao_token is None
-    ):
-
-        flash(
-            "Este link de recuperação é inválido.",
-            "erro"
-        )
-
-        return redirect(
-            url_for("esqueci_senha")
-        )
+def enviar_link_auth(destino, assunto, endpoint, segredo, minutos):
+    origem = app.config["AUTH_CANONICAL_ORIGIN"]
+    link = f"{origem}{url_for(endpoint, _external=False)}#token={segredo}"
+    return enviar_email_auth(
+        destino, assunto,
+        f"Abra o link para continuar. Ele expira em {minutos} minutos.\n\n{link}\n\n"
+        "Se você não fez essa solicitação, ignore esta mensagem.",
+    )
 
 
-    # =========================================================
-    # 3. LOCALIZAR O USUÁRIO
-    # =========================================================
-
-    conn = get_db_connection()
-
-    usuario = conn.execute("""
-        SELECT
-            id,
-            email,
-            senha_versao
-        FROM usuarios
-        WHERE id = ?
-    """, (
-        usuario_id,
-    )).fetchone()
-
-    conn.close()
+def renderizar_token(titulo, *, senha=False, erro=None, token=""):
+    return render_template(
+        "redefinir_senha.html", titulo=titulo, pedir_senha=senha, erro=erro, token=token,
+    )
 
 
-    if not usuario:
-
-        flash(
-            "Este link de recuperação é inválido.",
-            "erro"
-        )
-
-        return redirect(
-            url_for("esqueci_senha")
-        )
-
-
-    # =========================================================
-    # 4. VERIFICAR SE O TOKEN JÁ FOI UTILIZADO
-    # =========================================================
-
-    if (
-        usuario["senha_versao"]
-        != senha_versao_token
-    ):
-
-        flash(
-            "Este link de recuperação já foi utilizado ou não é mais válido.",
-            "erro"
-        )
-
-        return redirect(
-            url_for("esqueci_senha")
-        )
-
-
-    # =========================================================
-    # 5. EXIBIR A TELA DE NOVA SENHA
-    # =========================================================
-
+@app.route("/redefinir-senha", methods=["GET", "POST"])
+def redefinir_senha():
+    titulo = "Redefinir senha"
     if request.method == "GET":
+        return renderizar_token(titulo, senha=True)
 
-        return render_template(
-            "redefinir_senha.html",
-            token=token
-        )
+    token = request.form.get("token", "")
+    nova = request.form.get("nova_senha", "")
+    valida, erro = validar_senha(nova)
+    if not valida or nova != request.form.get("confirmar_senha"):
+        return renderizar_token(
+            titulo, senha=True, token=token if hash_segredo(token) else "",
+            erro=erro or "As senhas informadas não conferem.",
+        ), 400
 
-
-    # =========================================================
-    # 6. RECEBER AS NOVAS SENHAS
-    # =========================================================
-
-    nova_senha = request.form.get(
-        "nova_senha",
-        ""
-    )
-
-    confirmar_senha = request.form.get(
-        "confirmar_senha",
-        ""
-    )
-
-
-    # =========================================================
-    # 7. VALIDAR OS CAMPOS
-    # =========================================================
-
-    if not nova_senha or not confirmar_senha:
-
-        flash(
-            "Preencha os dois campos de senha.",
-            "erro"
-        )
-
-        return redirect(
-            url_for(
-                "redefinir_senha",
-                token=token
-            )
-        )
-
-
-    senha_valida, erro_senha = validar_senha(nova_senha)
-
-    if not senha_valida:
-
-        flash(
-            erro_senha,
-            "erro"
-        )
-
-        return redirect(
-            url_for(
-                "redefinir_senha",
-                token=token
-            )
-        )
-
-    if nova_senha != confirmar_senha:
-
-        flash(
-            "As senhas informadas não conferem.",
-            "erro"
-        )
-
-        return redirect(
-            url_for(
-                "redefinir_senha",
-                token=token
-            )
-        )
-
-
-    if nova_senha != confirmar_senha:
-
-        flash(
-            "As senhas informadas não conferem.",
-            "erro"
-        )
-
-        return redirect(
-            url_for(
-                "redefinir_senha",
-                token=token
-            )
-        )
-
-
-    # =========================================================
-    # 8. GERAR HASH DA NOVA SENHA
-    # =========================================================
-
-    nova_hash = generate_password_hash(
-        nova_senha
-    )
-
-
-    # =========================================================
-    # 9. ALTERAR A SENHA E INVALIDAR O TOKEN
-    # =========================================================
-
+    nova_hash = generate_password_hash(nova)
     conn = get_db_connection()
-
     try:
-
+        usuario, _ = consumir_token(conn, token, "redefinir_senha")
+        if not usuario:
+            return renderizar_token(titulo, senha=True, erro="Este link é inválido ou expirou."), 400
         conn.execute("""
-            UPDATE usuarios
-            SET
-                senha = ?,
-                senha_versao = senha_versao + 1
+            UPDATE public.usuarios SET senha = ?, senha_versao = senha_versao + 1
             WHERE id = ?
-        """, (
-            nova_hash,
-            usuario["id"]
-        ))
-
+        """, (nova_hash, usuario["id"]))
+        revogar_credenciais(conn, usuario["id"])
         conn.commit()
-
-    except Exception as erro:
-
-        conn.rollback()
-
-        logger.exception(
-            "ERRO AO REDEFINIR SENHA:",
-        )
-
-        flash(
-            "Não foi possível redefinir sua senha.",
-            "erro"
-        )
-
-        return redirect(
-            url_for(
-                "redefinir_senha",
-                token=token
-            )
-        )
-
     finally:
-
         conn.close()
 
-
-    # =========================================================
-    # 10. LIMPAR EVENTUAL SESSÃO EXISTENTE
-    # =========================================================
-
     session.clear()
-    session.permanent = True
+    flash("Senha redefinida. Entre novamente.", "sucesso")
+    return redirect(url_for("login"), code=303)
 
-    # =========================================================
-    # 11. REDIRECIONAR PARA LOGIN
-    # =========================================================
-
-    flash(
-        "Senha redefinida com sucesso! Faça seu login.",
-        "sucesso"
-    )
-
-    return redirect(
-        url_for("login")
-    )
-# =========================================================
-# VALIDAÇÃO DE SENHA
-# =========================================================
 
 def validar_senha(senha):
     if not senha:
         return False, "Informe uma senha."
-
     if len(senha) < 8:
         return False, "A senha precisa ter pelo menos 8 caracteres."
-
+    if len(senha) > 128:
+        return False, "A senha pode ter até 128 caracteres."
     return True, None
 
+
+HASH_SENHA_FICTICIA = generate_password_hash(secrets.token_urlsafe(32))
+
+
 @app.route("/esqueci-senha", methods=["GET", "POST"])
-@limiter.limit("3 per 10 minutes", methods=["POST"])
 def esqueci_senha():
-
     if request.method == "GET":
-        return render_template(
-            "esqueci_senha.html"
-        )
+        return render_template("esqueci_senha.html")
 
-    email = request.form.get(
-        "email",
-        ""
-    ).strip().lower()
+    email = normalizar_email(request.form.get("email", ""))
+    if email:
+        conn = get_db_connection()
+        try:
+            usuario = conn.execute("""
+                SELECT id, email, senha_versao FROM public.usuarios
+                WHERE lower(email) = ? FOR UPDATE
+            """, (email,)).fetchone()
+            if usuario:
+                segredo = gerar_token(conn, usuario, "redefinir_senha", 30)
+                conn.commit()
+        finally:
+            conn.close()
+        if usuario:
+            enviar_link_auth(usuario["email"], "Preparaí — Redefinição de senha",
+                             "redefinir_senha", segredo, 30)
 
-    if not email:
-        flash(
-            "Informe seu e-mail.",
-            "erro"
-        )
+    flash("Se o endereço estiver cadastrado, você receberá um link para redefinir a senha.", "sucesso")
+    return redirect(url_for("esqueci_senha"), code=303)
 
-        return redirect(
-            url_for("esqueci_senha")
-        )
+
+def enviar_confirmacao_email(destino, segredo):
+    return enviar_link_auth(destino, "Preparaí — Confirme seu e-mail", "confirmar_email", segredo, 60)
+
+
+@app.route("/verificar-email", methods=["GET", "POST"])
+def verificar_email():
+    if not usuario_logado():
+        return redirect(url_for("login"))
+    if g.usuario_auth["email_verificado_em"] is not None:
+        return redirect(url_for("dashboard"))
+    if request.method == "GET":
+        return render_template("verificar_email.html")
 
     conn = get_db_connection()
+    try:
+        usuario = usuario_bloqueado(conn, g.usuario_auth["id"])
+        if not usuario or not sessao_ativa(conn, usuario["id"], session.get("segredo_sessao")):
+            return redirect(url_for("login"), code=303)
+        if usuario["email_verificado_em"] is not None:
+            return redirect(url_for("dashboard"), code=303)
+        segredo = gerar_token(conn, usuario, "verificar_email", 60, usuario["email"])
+        conn.commit()
+    finally:
+        conn.close()
+    if enviar_confirmacao_email(usuario["email"], segredo):
+        flash("Confira sua caixa de entrada.", "sucesso")
+    else:
+        flash("Não foi possível enviar o link agora. Tente novamente.", "erro")
+    return redirect(url_for("verificar_email"), code=303)
 
-    usuario = conn.execute("""
-        SELECT
-            id,
-            nome,
-            email,
-            senha_versao
-        FROM usuarios
-        WHERE LOWER(email) = LOWER(?)
-    """, (
-        email,
-    )).fetchone()
 
-    conn.close()
+@app.route("/confirmar-email", methods=["GET", "POST"])
+def confirmar_email():
+    titulo = "Confirmar e-mail"
+    if request.method == "GET":
+        return renderizar_token(titulo)
+    if not usuario_logado():
+        return renderizar_token(titulo, erro="Entre na conta e abra novamente o link recebido."), 401
 
-
-    # IMPORTANTE:
-    # Mesmo que o e-mail não exista,
-    # mostramos a mesma mensagem.
-    #
-    # Isso evita que alguém descubra
-    # quais e-mails possuem cadastro.
-
-    if usuario:
-
-        token = serializer.dumps(
-    {
-        "usuario_id": usuario["id"],
-        "senha_versao": usuario["senha_versao"]
-    },
-    salt="recuperacao-senha"
-)
-
-        link_recuperacao = url_for(
-            "redefinir_senha",
-            token=token,
-            _external=True
+    conn = get_db_connection()
+    try:
+        usuario, token = consumir_token(
+            conn, request.form.get("token", ""), "verificar_email",
+            g.usuario_auth["id"], session.get("segredo_sessao"),
         )
+        if not usuario or usuario["email"] != token["email_destino"]:
+            return renderizar_token(titulo, erro="Este link é inválido ou expirou."), 400
+        conn.execute("""
+            UPDATE public.usuarios
+            SET email_verificado_em = COALESCE(email_verificado_em, statement_timestamp())
+            WHERE id = ?
+        """, (usuario["id"],))
+        conn.execute("""
+            UPDATE public.tokens_auth SET invalidado_em = statement_timestamp()
+            WHERE usuario_id = ? AND finalidade = 'verificar_email'
+              AND usado_em IS NULL AND invalidado_em IS NULL
+        """, (usuario["id"],))
+        conn.commit()
+    finally:
+        conn.close()
 
-        try:
+    destino = "onboarding" if session.pop("onboarding_apos_verificacao", False) else "dashboard"
+    return redirect(url_for(destino), code=303)
 
-            resend.Emails.send({
-                "from": "onboarding@resend.dev",
-                "to": [usuario["email"]],
-                "subject": "Redefinição de senha 💍",
-                "html": f"""
-                    <div
-                        style="
-                            font-family: Arial, sans-serif;
-                            max-width: 600px;
-                            margin: 0 auto;
-                            color: #334155;
-                        "
-                    >
-
-                        <div
-                            style="
-                                text-align: center;
-                                padding: 30px 0;
-                            "
-                        >
-                            <div style="font-size: 42px;">
-                                💍
-                            </div>
-
-                            <h2
-                                style="
-                                    margin-bottom: 8px;
-                                    color: #1e293b;
-                                "
-                            >
-                                Redefinição de senha
-                            </h2>
-                        </div>
-
-
-                        <p>
-                            Olá, {usuario["nome"]}!
-                        </p>
-
-                        <p>
-                            Recebemos uma solicitação para
-                            redefinir a senha da sua conta.
-                        </p>
-
-                        <p
-                            style="
-                                text-align: center;
-                                margin: 32px 0;
-                            "
-                        >
-                            <a
-                                href="{link_recuperacao}"
-                                style="
-                                    display: inline-block;
-                                    background: #f43f5e;
-                                    color: white;
-                                    text-decoration: none;
-                                    padding: 14px 24px;
-                                    border-radius: 12px;
-                                    font-weight: bold;
-                                "
-                            >
-                                Criar nova senha
-                            </a>
-                        </p>
-
-                        <p
-                            style="
-                                font-size: 13px;
-                                color: #64748b;
-                            "
-                        >
-                            Este link é válido por 30 minutos.
-                        </p>
-
-                        <p
-                            style="
-                                font-size: 13px;
-                                color: #64748b;
-                            "
-                        >
-                            Se você não solicitou a alteração
-                            da senha, ignore este e-mail.
-                        </p>
-
-                    </div>
-                """
-            })
-
-        except Exception as erro:
-
-            # Não vamos mostrar detalhes técnicos
-            # para o usuário.
-
-            logger.exception(
-                "ERRO AO ENVIAR RECUPERAÇÃO:",
-            )
-
-
-    flash(
-        "Se existir uma conta cadastrada com este e-mail, enviaremos as instruções para redefinição da senha.",
-        "sucesso"
-    )
-
-    return redirect(
-        url_for("esqueci_senha")
-    )
 
 # ==========================================================
 # CADASTRO
 # ==========================================================
 
+def resposta_cadastro():
+    flash("Se o cadastro puder ser concluído, você receberá um e-mail de confirmação. "
+          "Entre na sua conta antes de abrir o link.", "sucesso")
+    return redirect(url_for("login"))
+
 @app.route(
     "/cadastro",
     methods=["GET", "POST"]
-)
-@limiter.limit(
-    "3 per minute",
-    methods=["POST"]
 )
 def cadastro():
     if request.method == "GET":
@@ -1290,15 +1130,16 @@ def cadastro():
             "cadastro.html"
         )
 
+    if not formulario_aceite_valido():
+        flash("Confira as versões atuais e marque o campo de aceite.", "erro")
+        return redirect(url_for("cadastro"))
+
     nome = request.form.get(
         "nome",
         ""
     ).strip()
 
-    email = request.form.get(
-        "email",
-        ""
-    ).strip().lower()
+    email = normalizar_email(request.form.get("email", ""))
 
     senha = request.form.get(
         "senha",
@@ -1335,30 +1176,6 @@ def cadastro():
 
     try:
         # ==================================================
-        # VERIFICA SE O E-MAIL JÁ ESTÁ CADASTRADO
-        # ==================================================
-
-        usuario_existente = conn.execute("""
-            SELECT id
-            FROM usuarios
-            WHERE LOWER(email) = LOWER(?)
-        """, (
-            email,
-        )).fetchone()
-
-        if usuario_existente:
-            conn.rollback()
-
-            flash(
-                "Já existe uma conta com esse e-mail.",
-                "erro"
-            )
-
-            return redirect(
-                url_for("cadastro")
-            )
-
-        # ==================================================
         # CRIA O USUÁRIO E RETORNA O ID
         # ==================================================
 
@@ -1373,14 +1190,19 @@ def cadastro():
                 senha
             )
             VALUES (?, ?, ?)
-            RETURNING id
+            ON CONFLICT DO NOTHING
+            RETURNING id, nome, senha_versao
         """, (
             nome,
             email,
             senha_hash
         ))
 
-        usuario_id = resultado.fetchone()["id"]
+        usuario = resultado.fetchone()
+        if usuario is None:
+            return resposta_cadastro()
+        usuario_id = usuario["id"]
+        registrar_aceite(conn, usuario_id)
 
         # ==================================================
         # CRIA O PERFIL INICIAL DO CASAMENTO
@@ -1438,14 +1260,13 @@ def cadastro():
             usuario_id,
         ))
 
+        segredo_email = gerar_token(conn, usuario, "verificar_email", 60, email)
         conn.commit()
 
     except Exception as erro:
         conn.rollback()
 
-        logger.exception(
-            "ERRO NO CADASTRO:",
-        )
+        registrar_evento(logger, "cadastro_falhou", erro=sys.exc_info()[1])
 
         flash(
             "Não foi possível criar a conta.",
@@ -1459,123 +1280,46 @@ def cadastro():
     finally:
         conn.close()
 
-    # ==================================================
-    # LOGIN AUTOMÁTICO APÓS O CADASTRO
-    # ==================================================
-
-    session.clear()
-    session.permanent = True
-    session["usuario_id"] = usuario_id
-    session["usuario_nome"] = nome
-
-    return redirect(
-        url_for("onboarding")
-    )
+    enviar_confirmacao_email(email, segredo_email)
+    return resposta_cadastro()
 
 # ==========================================================
 # LOGIN
 # ==========================================================
 
 @app.route("/login", methods=["GET", "POST"])
-@limiter.limit("5 per minute", methods=["POST"])
 def login():
-
     if request.method == "GET":
-
         if usuario_logado():
-            return redirect(
-                url_for("dashboard")
-            )
+            return redirect(url_for("dashboard"))
+        return render_template("login.html")
 
-        return render_template(
-            "login.html"
-        )
-
-    email = request.form.get(
-        "email",
-        ""
-    ).strip().lower()
-
-    senha = request.form.get(
-        "senha",
-        ""
-    )
-
+    email = request.form.get("email", "").strip().lower()
+    senha = request.form.get("senha", "")
     conn = get_db_connection()
-
-    usuario = conn.execute("""
-        SELECT
-            id,
-            nome,
-            email,
-            senha
-        FROM usuarios
-        WHERE LOWER(email) = LOWER(?)
-    """, (
-        email,
-    )).fetchone()
-
-    if not usuario:
-
+    try:
+        usuario = conn.execute("""
+            SELECT u.id, u.nome, u.senha,
+                   u.email_verificado_em IS NULL AND EXISTS (
+                       SELECT 1 FROM public.casamentos c
+                       WHERE c.usuario_id = u.id AND NULLIF(c.nome_pessoa_2, '') IS NULL
+                   ) AND EXISTS (
+                       SELECT 1 FROM public.assinaturas a
+                       WHERE a.usuario_id = u.id AND a.plano = 'trial'
+                   ) AS onboarding
+            FROM public.usuarios u WHERE lower(u.email) = ? FOR UPDATE OF u
+        """, (email,)).fetchone()
+        senha_valida = senha_confere(usuario["senha"] if usuario else HASH_SENHA_FICTICIA, senha)
+        if not usuario or not senha_valida:
+            flash("E-mail ou senha inválidos.", "erro")
+            return redirect(url_for("login"))
+        segredo = criar_sessao(conn, usuario["id"])
+        conn.commit()
+    finally:
         conn.close()
 
-        flash(
-            "E-mail ou senha inválidos.",
-            "erro"
-        )
-
-        return redirect(
-            url_for("login")
-        )
-
-    senha_salva = (
-        usuario["senha"]
-        or ""
-    )
-
-    senha_valida = False
-
-    try:
-
-        senha_valida = check_password_hash(
-            senha_salva,
-            senha
-        )
-
-    except ValueError:
-
-        senha_valida = False
-
-    # Compatibilidade temporária
-    # com senhas antigas em texto puro.
-
-    conn.close()
-
-    if not senha_valida:
-
-        flash(
-            "E-mail ou senha inválidos.",
-            "erro"
-        )
-
-        return redirect(
-            url_for("login")
-        )
-
-    session.clear()
-
-    session["usuario_id"] = (
-        usuario["id"]
-    )
-
-    session["usuario_nome"] = (
-        usuario["nome"]
-    )
-
-    return redirect(
-        url_for("dashboard")
-    )
-
+    iniciar_sessao(usuario, segredo, onboarding=usuario["onboarding"])
+    return redirect(url_for("dashboard"))
 
 @app.route("/planos")
 def planos():
@@ -1709,9 +1453,7 @@ def iniciar_checkout(codigo_plano):
         )
 
     except Exception as erro:
-        app.logger.exception(
-            "Erro ao criar cobrança no Asaas."
-        )
+        registrar_evento(logger, "iniciar_checkout_falhou", erro=sys.exc_info()[1])
 
         flash(
             "Não foi possível iniciar o pagamento. Tente novamente.",
@@ -1737,19 +1479,19 @@ def webhook_asaas():
     token_recebido = request.headers.get("asaas-access-token", "")
 
     if not ASAAS_WEBHOOK_TOKEN:
-        app.logger.error("Token do webhook não configurado.")
+        registrar_evento(logger, "webhook_sem_credencial")
         return {"erro": "Webhook não configurado."}, 503
 
     if not hmac.compare_digest(
         token_recebido,
         ASAAS_WEBHOOK_TOKEN
     ):
-        app.logger.warning("Webhook Asaas recebido com token inválido.")
+        registrar_evento(logger, "webhook_nao_autorizado", nivel=logging.WARNING)
         return {"erro": "Não autorizado."}, 401
 
     dados = request.get_json(silent=True)
 
-    if not dados:
+    if not isinstance(dados, dict) or not isinstance(dados.get("payment"), dict):
         return {"erro": "Payload inválido."}, 400
 
     evento_id = dados.get("id")
@@ -1757,7 +1499,7 @@ def webhook_asaas():
     pagamento = dados.get("payment") or {}
     asaas_payment_id = pagamento.get("id")
 
-    if not evento_id or not evento or not asaas_payment_id:
+    if not all(isinstance(valor, str) and valor for valor in (evento_id, evento, asaas_payment_id)):
         return {"erro": "Evento inválido."}, 400
 
     conn = get_db_connection()
@@ -1773,10 +1515,7 @@ def webhook_asaas():
 
         if not pagamento_db:
             conn.rollback()
-            app.logger.error(
-                "Pagamento não encontrado: %s",
-                asaas_payment_id
-            )
+            registrar_evento(logger, "webhook_pagamento_nao_encontrado", nivel=logging.WARNING)
             return {"erro": "Pagamento não encontrado."}, 404
 
         # Registra o evento e impede processamento duplicado
@@ -1813,16 +1552,27 @@ def webhook_asaas():
                 "PAYMENT_DELETED": "DELETED",
             }.get(evento, evento)
 
+        # Cartão libera na confirmação. Pix e boleto liberam no recebimento.
+        confirma_pagamento = evento == "PAYMENT_RECEIVED" or (
+            evento == "PAYMENT_CONFIRMED"
+            and pagamento.get("billingType") == "CREDIT_CARD"
+        )
+
         conn.execute("""
             UPDATE pagamentos
-            SET status = ?
+            SET status = ?,
+                confirmado_em = CASE
+                    WHEN ? THEN COALESCE(confirmado_em, CURRENT_TIMESTAMP)
+                    ELSE confirmado_em
+                END
             WHERE id = ?
         """, (
             status_pagamento,
+            confirma_pagamento,
             pagamento_db["id"]
         ))
 
-          # Estorno: cancela somente a assinatura
+        # Estorno: cancela somente a assinatura
         # vinculada ao pagamento correspondente.
         if evento == "PAYMENT_REFUNDED":
             conn.execute("""
@@ -1834,16 +1584,7 @@ def webhook_asaas():
                 pagamento_db["id"],
             ))
 
-        # Cartão: libera após confirmação.
-        # Pix e boleto: libera após recebimento.
-        if (
-            evento == "PAYMENT_RECEIVED"
-            or (
-                evento == "PAYMENT_CONFIRMED"
-                and pagamento.get("billingType") == "CREDIT_CARD"
-            )
-        ):
-
+        if confirma_pagamento:
             plano = PLANOS.get(pagamento_db["plano"])
 
             if not plano:
@@ -1911,23 +1652,15 @@ def webhook_asaas():
 
         conn.commit()
 
-        app.logger.info(
-            "Webhook Asaas processado: evento=%s pagamento=%s",
-            evento,
-            asaas_payment_id
-        )
+        registrar_evento(logger, "webhook_processado", nivel=logging.INFO)
 
         return {
             "recebido": True,
-            "evento": evento,
-            "pagamento": asaas_payment_id
         }, 200
 
     except Exception:
         conn.rollback()
-        app.logger.exception(
-            "Erro ao processar webhook do Asaas."
-        )
+        registrar_evento(logger, "webhook_asaas_falhou", erro=sys.exc_info()[1])
         return {"erro": "Erro ao processar webhook."}, 500
 
     finally:
@@ -1939,6 +1672,17 @@ def webhook_asaas():
 
 @app.route("/logout", methods=["POST"])
 def logout():
+    segredo = hash_segredo(session.get("segredo_sessao"))
+    if usuario_logado() and segredo:
+        conn = get_db_connection()
+        try:
+            conn.execute("""
+                UPDATE public.sessoes_auth SET revogada_em = statement_timestamp()
+                WHERE segredo_hash = ? AND usuario_id = ? AND revogada_em IS NULL
+            """, (segredo, g.usuario_auth["id"]))
+            conn.commit()
+        finally:
+            conn.close()
     session.clear()
     flash("Você saiu da sua conta com segurança.", "sucesso")
     return redirect(url_for("login"))
@@ -1963,7 +1707,7 @@ def dashboard():
     conn = get_db_connection()
 
     usuario = conn.execute("""
-        SELECT *
+        SELECT nome
         FROM usuarios
         WHERE id = ?
     """, (
@@ -2043,12 +1787,6 @@ def dashboard():
         except ValueError:
 
             dias_restantes = None
-
-    foto_casal = (
-        casamento["foto_capa"]
-        if casamento
-        else None
-    )
 
     nome_pessoa_1 = (
         casamento["nome_pessoa_1"]
@@ -2259,7 +1997,6 @@ def dashboard():
 
         dias_restantes=dias_restantes,
 
-        foto_casal=foto_casal,
 
         nome_pessoa_1=nome_pessoa_1,
         nome_pessoa_2=nome_pessoa_2,
@@ -2567,96 +2304,6 @@ def salvar_data_casamento():
         url_for("dashboard")
     )
 
-@app.route(
-    "/upload-foto-casal",
-    methods=["POST"]
-)
-@acesso_necessario
-def upload_foto_casal():
-
-    if not usuario_logado():
-
-        return redirect(
-            url_for("login")
-        )
-
-    arquivo = request.files.get(
-        "foto_casal"
-    )
-
-    if not arquivo or not arquivo.filename:
-
-        flash(
-            "Selecione uma imagem.",
-            "erro"
-        )
-
-        return redirect(
-            url_for("dashboard")
-        )
-
-    if not arquivo_permitido(
-        arquivo.filename
-    ):
-
-        flash(
-            "Formato de imagem não permitido.",
-            "erro"
-        )
-
-        return redirect(
-            url_for("dashboard")
-        )
-
-    nome_original = secure_filename(
-        arquivo.filename
-    )
-
-    extensao = (
-        nome_original
-        .rsplit(".", 1)[1]
-        .lower()
-    )
-
-    nome_arquivo = (
-        f"{session['usuario_id']}_"
-        f"{uuid4().hex}."
-        f"{extensao}"
-    )
-
-    caminho = (
-        Path(app.config["UPLOAD_FOLDER"])
-        /
-        nome_arquivo
-    )
-
-    arquivo.save(
-        caminho
-    )
-
-    conn = get_db_connection()
-
-    conn.execute("""
-        UPDATE casamentos
-        SET foto_capa = ?, atualizado_em = CURRENT_TIMESTAMP
-        WHERE usuario_id = ?
-    """, (
-        nome_arquivo,
-        session["usuario_id"]
-    ))
-
-    conn.commit()
-    conn.close()
-
-    flash(
-        "Foto atualizada com sucesso!",
-        "sucesso"
-    )
-
-    return redirect(
-        url_for("dashboard")
-    )
-
 @app.route("/checklist")
 @acesso_necessario
 def checklist():
@@ -2734,6 +2381,7 @@ def checklist():
     "/add-tarefa",
     methods=["POST"]
 )
+@acesso_necessario
 def add_tarefa():
 
     if not usuario_logado():
@@ -2786,9 +2434,7 @@ def add_tarefa():
 
         conn.rollback()
 
-        logger.exception(
-            "ERRO AO ADICIONAR TAREFA:",
-        )
+        registrar_evento(logger, "add_tarefa_falhou", erro=sys.exc_info()[1])
 
         flash(
             "Não foi possível adicionar a tarefa.",
@@ -3622,9 +3268,7 @@ def editar_fornecedor(id):
     except Exception as erro:
         conn.rollback()
 
-        logger.exception(
-            "Erro ao editar fornecedor:",
-        )
+        registrar_evento(logger, "editar_fornecedor_falhou", erro=sys.exc_info()[1])
 
         flash(
             "Não foi possível editar o fornecedor.",
@@ -3748,9 +3392,7 @@ def delete_fornecedor(id):
     except Exception as erro:
         conn.rollback()
 
-        logger.exception(
-            "ERRO AO EXCLUIR FORNECEDOR:",
-        )
+        registrar_evento(logger, "delete_fornecedor_falhou", erro=sys.exc_info()[1])
 
         flash(
             "Não foi possível excluir o fornecedor.",
@@ -3937,9 +3579,7 @@ def acrescentar_pagamento(id):
     except Exception as erro:
         conn.rollback()
 
-        logger.exception(
-            "ERRO AO REGISTRAR PAGAMENTO:",
-        )
+        registrar_evento(logger, "acrescentar_pagamento_falhou", erro=sys.exc_info()[1])
 
         flash(
             "Não foi possível registrar o pagamento.",
@@ -4226,9 +3866,7 @@ def adicionar_pagamento_planejado(id):
 
         conn.rollback()
 
-        logger.exception(
-            "ERRO AO CRIAR PAGAMENTO PLANEJADO:",
-        )
+        registrar_evento(logger, "adicionar_pagamento_planejado_falhou", erro=sys.exc_info()[1])
 
         flash(
             "Não foi possível criar o pagamento planejado.",
@@ -4431,9 +4069,7 @@ def editar_pagamento_planejado(id):
     except Exception as erro:
         conn.rollback()
 
-        logger.exception(
-            "ERRO AO EDITAR PAGAMENTO PLANEJADO:",
-        )
+        registrar_evento(logger, "editar_pagamento_planejado_falhou", erro=sys.exc_info()[1])
 
         flash(
             "Não foi possível editar o pagamento planejado.",
@@ -4557,9 +4193,7 @@ def excluir_pagamento_planejado(id):
     except Exception as erro:
         conn.rollback()
 
-        logger.exception(
-            "ERRO AO EXCLUIR PAGAMENTO PLANEJADO:",
-        )
+        registrar_evento(logger, "excluir_pagamento_planejado_falhou", erro=sys.exc_info()[1])
 
         flash(
             "Não foi possível excluir o pagamento planejado.",
@@ -4792,9 +4426,7 @@ def registrar_planejado_como_pago(id):
     except Exception as erro:
         conn.rollback()
 
-        logger.exception(
-            "ERRO AO REGISTRAR PLANEJADO COMO PAGO:",
-        )
+        registrar_evento(logger, "registrar_planejado_como_pago_falhou", erro=sys.exc_info()[1])
 
         flash(
             "Não foi possível registrar o pagamento.",
@@ -4907,9 +4539,7 @@ def adicionar_categoria_fornecedor():
 
         conn.rollback()
 
-        logger.exception(
-            "ERRO AO CRIAR CATEGORIA:",
-        )
+        registrar_evento(logger, "adicionar_categoria_fornecedor_falhou", erro=sys.exc_info()[1])
 
         flash(
             "Não foi possível criar a categoria.",
@@ -5046,9 +4676,7 @@ def editar_categoria_fornecedor(id):
 
         conn.rollback()
 
-        logger.exception(
-            "ERRO AO EDITAR CATEGORIA:",
-        )
+        registrar_evento(logger, "editar_categoria_fornecedor_falhou", erro=sys.exc_info()[1])
 
         flash(
             "Não foi possível editar a categoria.",
@@ -5166,9 +4794,7 @@ def excluir_categoria_fornecedor(id):
     except Exception as erro:
         conn.rollback()
 
-        logger.exception(
-            "ERRO AO EXCLUIR CATEGORIA:",
-        )
+        registrar_evento(logger, "excluir_categoria_fornecedor_falhou", erro=sys.exc_info()[1])
 
         flash(
             "Não foi possível excluir a categoria.",
@@ -5652,9 +5278,7 @@ def salvar_onboarding():
 
         conn.rollback()
 
-        logger.exception(
-            "ERRO AO SALVAR ONBOARDING:",
-        )
+        registrar_evento(logger, "salvar_onboarding_falhou", erro=sys.exc_info()[1])
 
         flash(
             "Não foi possível salvar as informações.",
@@ -5696,9 +5320,16 @@ APP_VERSION = (
 
 @app.context_processor
 def contexto_usuario():
+    vigencia = os.getenv("DOCUMENTOS_VIGENCIA", "").strip()
+    if vigencia:
+        vigencia = date.fromisoformat(vigencia).strftime("%d/%m/%Y")
     return {
         "usuario_nome": session.get("usuario_nome", ""),
-        "app_version": APP_VERSION
+        "app_version": APP_VERSION,
+        "versao_termos": VERSAO_TERMOS,
+        "versao_privacidade": VERSAO_PRIVACIDADE,
+        "vigencia_documentos": vigencia,
+        "checkout_habilitado": os.getenv("CHECKOUT_HABILITADO", "false").strip().lower() == "true",
     }
 
 @app.route("/minha-conta")
@@ -5737,289 +5368,253 @@ def minha_conta():
         usuario=usuario
     )
 
-@app.route(
-    "/atualizar-conta",
-    methods=["POST"]
-)
-def atualizar_conta():
-
+@app.route("/solicitar-exclusao-conta", methods=["GET", "POST"])
+def solicitar_exclusao_conta():
     if not usuario_logado():
-        return redirect(
-            url_for("login")
-        )
+        return redirect(url_for("login"))
 
-    nome = request.form.get(
-        "nome",
-        ""
-    ).strip()
-
-    email = request.form.get(
-        "email",
-        ""
-    ).strip().lower()
-
-
-    if not nome or not email:
-
-        flash(
-            "Preencha nome e e-mail.",
-            "erro"
-        )
-
-        return redirect(
-            url_for("minha_conta")
-        )
-
-
+    usuario_id = session["usuario_id"]
     conn = get_db_connection()
-
     try:
+        if request.method == "GET":
+            pendente = conn.execute("""
+                SELECT s.protocolo, s.prazo_em, s.confirmacao_enviada_em
+                FROM public.usuarios u
+                LEFT JOIN public.solicitacoes_exclusao_conta s
+                    ON s.usuario_id = u.id AND s.encerrado_em IS NULL
+                WHERE u.id = ?
+            """, (usuario_id,)).fetchone()
+            if pendente is None:
+                session.clear()
+                return redirect(url_for("login"))
 
-        email_existente = conn.execute("""
-            SELECT id
-            FROM usuarios
-            WHERE LOWER(email) = LOWER(?)
-              AND id != ?
-        """, (
-            email,
-            session["usuario_id"]
-        )).fetchone()
-
-
-        if email_existente:
-
-            flash(
-                "Este e-mail já está sendo utilizado por outra conta.",
-                "erro"
+            return render_template(
+                "solicitar_exclusao_conta.html",
+                pendente=pendente if pendente["protocolo"] else None,
             )
-
-            return redirect(
-                url_for("minha_conta")
-            )
-
-
-        conn.execute("""
-            UPDATE usuarios
-            SET
-                nome = ?,
-                email = ?
-            WHERE id = ?
-        """, (
-            nome,
-            email,
-            session["usuario_id"]
-        ))
-
-
-        conn.commit()
-
-        # Atualiza também o nome armazenado
-        # na sessão atual.
-        session["usuario_nome"] = nome
-
-
-    except Exception as erro:
-
-        conn.rollback()
-
-        logger.exception(
-            "ERRO AO ATUALIZAR CONTA:",
-        )
-
-        flash(
-            "Não foi possível atualizar sua conta.",
-            "erro"
-        )
-
-        return redirect(
-            url_for("minha_conta")
-        )
-
-    finally:
-
-        conn.close()
-
-
-    flash(
-        "Dados atualizados com sucesso!",
-        "sucesso"
-    )
-
-    return redirect(
-        url_for("minha_conta")
-    )
-
-
-@app.route(
-    "/alterar-senha",
-    methods=["POST"]
-)
-def alterar_senha():
-
-    if not usuario_logado():
-        return redirect(
-            url_for("login")
-        )
-
-    senha_atual = request.form.get(
-        "senha_atual",
-        ""
-    )
-
-    nova_senha = request.form.get(
-        "nova_senha",
-        ""
-    )
-
-    confirmar_senha = request.form.get(
-        "confirmar_senha",
-        ""
-    )
-
-
-    if (
-        not senha_atual
-        or
-        not nova_senha
-        or
-        not confirmar_senha
-    ):
-
-        flash(
-            "Preencha todos os campos de senha.",
-            "erro"
-        )
-
-        return redirect(
-            url_for("minha_conta")
-        )
-
-
-    senha_valida, erro_senha = validar_senha(nova_senha)
-
-    if not senha_valida:
-        flash(
-        erro_senha,
-        "erro"
-    )
-
-    return redirect(
-        url_for("minha_conta")
-    )
-
-
-    if nova_senha != confirmar_senha:
-
-        flash(
-            "A confirmação da nova senha não confere.",
-            "erro"
-        )
-
-        return redirect(
-            url_for("minha_conta")
-        )
-
-
-    conn = get_db_connection()
-
-    try:
 
         usuario = conn.execute("""
-            SELECT senha
-            FROM usuarios
-            WHERE id = ?
-        """, (
-            session["usuario_id"],
-        )).fetchone()
+            SELECT email, senha FROM public.usuarios WHERE id = ? FOR SHARE
+        """, (usuario_id,)).fetchone()
+        if usuario is None:
+            session.clear()
+            return redirect(url_for("login"), code=303)
 
-
-        if not usuario:
-
-            flash(
-                "Usuário não encontrado.",
-                "erro"
-            )
-
-            return redirect(
-                url_for("minha_conta")
-            )
-
-
-        senha_valida = False
-
+        senhas = request.form.getlist("senha_atual")
         try:
-
-            senha_valida = check_password_hash(
-                usuario["senha"],
-                senha_atual
+            senha_valida = (
+                len(senhas) == 1 and bool(senhas[0])
+                and check_password_hash(usuario["senha"], senhas[0])
             )
-
         except ValueError:
-
             senha_valida = False
 
-
         if not senha_valida:
+            flash("Confira sua senha atual para enviar a solicitação.", "erro")
+            return redirect(url_for("solicitar_exclusao_conta"), code=303)
 
-            flash(
-                "A senha atual está incorreta.",
-                "erro"
-            )
-
-            return redirect(
-                url_for("minha_conta")
-            )
-
-
-        nova_hash = generate_password_hash(
-            nova_senha
-        )
-
-
-        conn.execute("""
-            UPDATE usuarios
-            SET senha = ?,
-            senha_versao = COALESCE(senha_versao, 0) + 1
-            WHERE id = ?
-        """, (
-            nova_hash,
-            session["usuario_id"]
-        ))
-
-
+        solicitacao = conn.execute("""
+            INSERT INTO public.solicitacoes_exclusao_conta (protocolo, usuario_id)
+            VALUES (?, ?)
+            ON CONFLICT (usuario_id) WHERE encerrado_em IS NULL DO NOTHING
+            RETURNING protocolo, prazo_em
+        """, (uuid4(), usuario_id)).fetchone()
         conn.commit()
 
+        if solicitacao is None:
+            flash("Sua conta já tem uma solicitação em análise.", "erro")
+            return redirect(url_for("solicitar_exclusao_conta"), code=303)
 
-    except Exception as erro:
+        protocolo = solicitacao["protocolo"]
+        prazo = solicitacao["prazo_em"].strftime("%d/%m/%Y")
+        try:
+            resposta = resend.Emails.send({
+                "from": "Preparaí <noreply@usepreparai.com.br>",
+                "reply_to": "contato@usepreparai.com.br",
+                "to": [usuario["email"]],
+                "subject": "Preparaí — Solicitação de exclusão de conta recebida",
+                "text": (
+                    "Recebemos sua solicitação de exclusão de conta.\n\n"
+                    f"Protocolo: {protocolo}\n"
+                    f"Prazo operacional para análise: {prazo} (15 dias corridos).\n\n"
+                    "A análise é manual. A solicitação não cancela nem reembolsa "
+                    "automaticamente um plano contratado. Para acompanhar seu pedido "
+                    "ou tratar de cancelamento ou reembolso, escreva para "
+                    "contato@usepreparai.com.br e informe o protocolo."
+                ),
+            })
+            if not resposta.get("id"):
+                raise RuntimeError("Resposta de envio sem identificador")
 
-        conn.rollback()
-
-        logger.exception(
-            "ERRO AO ALTERAR SENHA:",
-        )
-
-        flash(
-            "Não foi possível alterar sua senha.",
-            "erro"
-        )
-
-        return redirect(
-            url_for("minha_conta")
-        )
-
+            conn.execute("""
+                UPDATE public.solicitacoes_exclusao_conta
+                SET confirmacao_enviada_em = statement_timestamp()
+                WHERE protocolo = ? AND usuario_id = ?
+            """, (protocolo, usuario_id))
+            conn.commit()
+        except Exception:
+            registrar_evento(logger, "exclusao_confirmacao_nao_registrada", nivel=logging.WARNING)
+            flash("Solicitação registrada. Não foi possível confirmar o envio do e-mail.", "erro")
+        else:
+            flash("Solicitação registrada e e-mail encaminhado.", "sucesso")
     finally:
-
         conn.close()
 
+    return redirect(url_for("solicitar_exclusao_conta"), code=303)
 
-    flash(
-        "Senha alterada com sucesso!",
-        "sucesso"
-    )
 
-    return redirect(
-        url_for("minha_conta")
-    )
+@app.route("/atualizar-conta", methods=["POST"])
+def atualizar_conta():
+    if not usuario_logado():
+        return redirect(url_for("login"))
+
+    nome = request.form.get("nome", "").strip()
+    email = normalizar_email(request.form.get("email", ""))
+    if not nome or not email:
+        flash("Informe o nome e um e-mail válido.", "erro")
+        return redirect(url_for("minha_conta"), code=303)
+
+    conn = get_db_connection()
+    segredo = None
+    try:
+        usuario = usuario_bloqueado(conn, g.usuario_auth["id"])
+        if not usuario or not sessao_ativa(conn, usuario["id"], session.get("segredo_sessao")):
+            return redirect(url_for("login"), code=303)
+        if email != usuario["email"].lower():
+            if not senha_confere(usuario["senha"], request.form.get("senha_email", "")):
+                flash("Confirme a senha atual para solicitar a troca de e-mail.", "erro")
+                return redirect(url_for("minha_conta"), code=303)
+            if conn.execute("""
+                SELECT 1 FROM public.usuarios WHERE lower(email) = ? AND id <> ?
+            """, (email, usuario["id"])).fetchone():
+                flash("Este e-mail não está disponível.", "erro")
+                return redirect(url_for("minha_conta"), code=303)
+            if conn.execute("""
+                SELECT 1 FROM public.tokens_auth
+                WHERE usuario_id = ? AND finalidade = 'alterar_email' AND email_destino = ?
+                  AND usado_em IS NULL AND invalidado_em IS NULL AND expira_em > statement_timestamp()
+            """, (usuario["id"], email)).fetchone():
+                flash("Já existe uma confirmação pendente para este endereço.", "sucesso")
+                return redirect(url_for("minha_conta"), code=303)
+            conn.execute("""
+                UPDATE public.tokens_auth SET invalidado_em = statement_timestamp()
+                WHERE usuario_id = ? AND finalidade = 'alterar_email'
+                  AND usado_em IS NULL AND invalidado_em IS NULL
+            """, (usuario["id"],))
+            segredo = gerar_token(conn, usuario, "alterar_email", 30, email)
+
+        conn.execute("UPDATE public.usuarios SET nome = ? WHERE id = ?", (nome, usuario["id"]))
+        conn.commit()
+    finally:
+        conn.close()
+
+    session["usuario_nome"] = nome
+    if segredo is None:
+        flash("Dados atualizados com sucesso!", "sucesso")
+    elif enviar_link_auth(email, "Preparaí — Confirme a troca de e-mail",
+                          "confirmar_alteracao_email", segredo, 30):
+        flash("Confirme a troca pelo link enviado ao novo endereço.", "sucesso")
+    else:
+        conn = get_db_connection()
+        try:
+            conn.execute("""
+                UPDATE public.tokens_auth SET invalidado_em = statement_timestamp()
+                WHERE segredo_hash = ? AND usado_em IS NULL AND invalidado_em IS NULL
+            """, (hash_segredo(segredo),))
+            conn.commit()
+        finally:
+            conn.close()
+        flash("Não foi possível enviar a confirmação. Tente novamente.", "erro")
+    return redirect(url_for("minha_conta"), code=303)
+
+
+@app.route("/confirmar-alteracao-email", methods=["GET", "POST"])
+def confirmar_alteracao_email():
+    titulo = "Confirmar troca de e-mail"
+    if request.method == "GET":
+        return renderizar_token(titulo)
+    if not usuario_logado():
+        return renderizar_token(titulo, erro="Entre na conta e abra novamente o link recebido."), 401
+
+    segredo = request.form.get("token", "")
+    conn = get_db_connection()
+    try:
+        usuario, token = consumir_token(
+            conn, segredo, "alterar_email", g.usuario_auth["id"], session.get("segredo_sessao"),
+        )
+        if not usuario:
+            return renderizar_token(titulo, erro="Este link é inválido ou expirou."), 400
+        conn.execute("""
+            UPDATE public.usuarios SET email = ?, email_verificado_em = statement_timestamp(),
+                senha_versao = senha_versao + 1 WHERE id = ?
+        """, (token["email_destino"], usuario["id"]))
+        conn.execute("""
+            UPDATE public.tokens_auth SET notificacao_anterior_destino = ?
+            WHERE segredo_hash = ?
+        """, (usuario["email"], hash_segredo(segredo)))
+        revogar_credenciais(conn, usuario["id"])
+        conn.commit()
+    except UniqueViolation:
+        conn.rollback()
+        return renderizar_token(titulo, erro="O novo e-mail não está mais disponível."), 409
+    finally:
+        conn.close()
+
+    if enviar_email_auth(
+        usuario["email"], "Preparaí — E-mail da conta alterado",
+        "O endereço de acesso da sua conta foi alterado. Se você não reconhece esta "
+        "mudança, fale com contato@usepreparai.com.br.",
+    ):
+        try:
+            conn = get_db_connection()
+            try:
+                conn.execute("""
+                    UPDATE public.tokens_auth
+                    SET notificacao_anterior_enviada_em = statement_timestamp()
+                    WHERE segredo_hash = ?
+                """, (hash_segredo(segredo),))
+                conn.commit()
+            finally:
+                conn.close()
+        except Exception:
+            registrar_evento(logger, "alerta_de_seguranca_nao_registrado", nivel=logging.WARNING)
+    session.clear()
+    flash("E-mail alterado. Entre com o novo endereço.", "sucesso")
+    return redirect(url_for("login"), code=303)
+
+
+@app.route("/alterar-senha", methods=["POST"])
+def alterar_senha():
+    if not usuario_logado():
+        return redirect(url_for("login"))
+
+    atual = request.form.get("senha_atual", "")
+    nova = request.form.get("nova_senha", "")
+    valida, erro = validar_senha(nova)
+    if not atual or not valida or nova != request.form.get("confirmar_senha"):
+        flash(erro or "Confira a senha atual e a confirmação da nova senha.", "erro")
+        return redirect(url_for("minha_conta"), code=303)
+
+    conn = get_db_connection()
+    try:
+        usuario = usuario_bloqueado(conn, g.usuario_auth["id"])
+        if not usuario or not sessao_ativa(conn, usuario["id"], session.get("segredo_sessao")):
+            return redirect(url_for("login"), code=303)
+        if not senha_confere(usuario["senha"], atual):
+            flash("A senha atual está incorreta.", "erro")
+            return redirect(url_for("minha_conta"), code=303)
+        conn.execute("""
+            UPDATE public.usuarios SET senha = ?, senha_versao = senha_versao + 1
+            WHERE id = ?
+        """, (generate_password_hash(nova), usuario["id"]))
+        revogar_credenciais(conn, usuario["id"])
+        conn.commit()
+    finally:
+        conn.close()
+
+    session.clear()
+    flash("Senha alterada. Entre novamente.", "sucesso")
+    return redirect(url_for("login"), code=303)
 
 # Todas as rotas e filtros precisam estar registrados ANTES de iniciar o servidor.
 # Todas as rotas e filtros precisam estar registrados ANTES de iniciar o servidor.
@@ -6030,5 +5625,5 @@ if __name__ == "__main__":
     )
 
     app.run(
-        debug=debug_ativo
+        debug=debug_ativo, use_debugger=False, request_handler=AcessoLocalSemDados,
     )

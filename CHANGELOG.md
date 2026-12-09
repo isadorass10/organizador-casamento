@@ -1,6 +1,26 @@
 ﻿# Changelog - Preparaí
 
 Todas as alterações relevantes do Preparaí serão registradas neste documento.
+
+## [0.9.3] - 2026-12-04
+
+### Segurança e privacidade
+- Verificação de e-mail, sessões revogáveis e troca de credenciais com confirmação.
+- Limites por IP e conta, Redis obrigatório em produção, TLS verificado e CSP nas telas de autenticação.
+- Bloqueio das URLs de fotos antigas e sanitização dos registros de diagnóstico.
+
+### Conta e retenção
+- Aceite explícito e versionado dos Termos, com ciência da Política de Privacidade.
+- Solicitação manual de exclusão com protocolo e prazo operacional.
+- Previsão de retenção e preparação de avisos, com integridade entre titular e assinatura.
+- Correção da autorização de escrita do checklist após expiração do trial.
+
+### Publicação
+- Migrations 009 a 013 aplicadas sobre a baseline 008, com backup restaurado em ambiente isolado e preservação da conta interna e do casamento confirmada.
+- Ingresso público via Cloudflare Tunnel, com origem Waitress em loopback. Sondas de duas redes confirmaram identidades distintas e rejeição de cabeçalhos de IP forjados.
+- Termos de Uso 1.0, Política de Privacidade 1.2 e Política de Cancelamento e Reembolso 1.0 publicados com vigência de 04/12/2026. Revisão jurídica profissional pendente antes do lançamento comercial da v1.0.0.
+- Checkout, webhook Asaas e retenção automática permanecem desabilitados.
+
 ## [0.9.2.1] - 2026-12-02
 
 ### Segurança

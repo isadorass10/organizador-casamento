@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+
+{% block titulo %}Política de Privacidade — Preparaí{% endblock %}
+
+{% block meta_description %}Conheça a Política de Privacidade do Preparaí e saiba como a plataforma trata dados pessoais e como exercer seus direitos.{% endblock %}
+
+{% block dados_estruturados %}
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "@id": "https://usepreparai.com.br/politica-de-privacidade#webpage",
+    "url": "https://usepreparai.com.br/politica-de-privacidade",
+    "name": "Política de Privacidade — Preparaí",
+    "description": "Conheça a Política de Privacidade do Preparaí e saiba como a plataforma trata dados pessoais e como exercer seus direitos.",
+    "inLanguage": "pt-BR"
+}
+</script>
+{% endblock %}
+
+{% block conteudo %}
+<article class="max-w-3xl mx-auto px-6 py-12 md:py-20 space-y-8 leading-relaxed text-[#4A3027]">
+  <header class="space-y-4">
+    <h1 class="text-3xl md:text-5xl font-bold leading-tight">Política de Privacidade — Preparaí</h1>
+    <p class="text-sm font-semibold text-[#934731]">{% if not vigencia_documentos %}Minuta · {% endif %}Versão {{ versao_privacidade }}</p>
+    <p class="text-sm">Data de vigência: {{ vigencia_documentos or 'a definir na publicação' }}.</p>
+  </header>
+
+  <p>O Preparaí respeita a sua privacidade e reconhece a importância da proteção dos seus dados pessoais. Esta Política de Privacidade apresenta como tratamos as informações relacionadas à utilização da nossa plataforma de planejamento de casamentos, considerando a Lei Geral de Proteção de Dados Pessoais (LGPD — Lei nº 13.709/2018).</p>
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">1. Quem somos</h2>
+    <p>O Preparaí é uma plataforma online desenvolvida para facilitar a organização de casamentos, permitindo o gerenciamento de convidados, fornecedores, tarefas e planejamento financeiro.</p>
+    <p><strong>Responsável pela plataforma:</strong></p>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Razão social: 52.071.353 ISADORA SILVA SEVERINO</li>
+      <li>CNPJ: 52.071.353/0001-86</li>
+      <li>Site: <a class="text-[#934731] underline break-words" href="https://usepreparai.com.br">https://usepreparai.com.br</a></li>
+      <li>E-mail: <a class="text-[#934731] underline break-words" href="mailto:contato@usepreparai.com.br">contato@usepreparai.com.br</a></li>
+    </ul>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">2. Quais dados coletamos</h2>
+    <h3 class="text-lg font-bold">2.1. Dados de cadastro</h3>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Nome;</li>
+      <li>E-mail;</li>
+      <li>Senha, armazenada em formato de hash;</li>
+      <li>Identificadores internos da conta.</li>
+    </ul>
+    <p>O registro de aceite vincula a conta às versões dos Termos de Uso e da Política de Privacidade apresentadas e à data e hora do aceite. Ele comprova o aceite dos Termos e a ciência da Política de Privacidade. A ciência não equivale a consentimento para o tratamento de dados pessoais. Quando o consentimento for necessário como base legal, deverá ser obtido de forma específica.</p>
+    <h3 class="text-lg font-bold">2.2. Dados do planejamento do casamento</h3>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Nome das pessoas do casal;</li>
+      <li>Data e local do casamento;</li>
+      <li>Cidade e estado;</li>
+      <li>Orçamento planejado;</li>
+      <li>Quantidade estimada de convidados;</li>
+      <li>Informações inseridas nas ferramentas de planejamento.</li>
+    </ul>
+    <h3 class="text-lg font-bold">2.3. Dados dos convidados</h3>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Nome;</li>
+      <li>Telefone;</li>
+      <li>Quantidade de acompanhantes;</li>
+      <li>Status de confirmação de presença;</li>
+      <li>Observações cadastradas pelo usuário.</li>
+    </ul>
+    <h3 class="text-lg font-bold">2.4. Dados dos fornecedores</h3>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Nome;</li>
+      <li>Categoria do serviço;</li>
+      <li>Número de WhatsApp;</li>
+      <li>Valores contratados e pagos;</li>
+      <li>Informações relacionadas aos pagamentos planejados.</li>
+    </ul>
+    <h3 class="text-lg font-bold">2.5. Dados financeiros</h3>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Orçamento do casamento;</li>
+      <li>Valores contratados;</li>
+      <li>Valores pagos;</li>
+      <li>Descrições de pagamentos;</li>
+      <li>Datas previstas de pagamento.</li>
+    </ul>
+    <p>Essas informações destinam-se à organização financeira do casamento.</p>
+    <h3 class="text-lg font-bold">2.6. Dados de contratação da plataforma</h3>
+    <p>Quando a contratação de planos estiver disponível, poderão ser tratados:</p>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Nome, e-mail e CPF;</li>
+      <li>Plano contratado;</li>
+      <li>Valor e situação do pagamento;</li>
+      <li>Identificadores de clientes e cobranças;</li>
+      <li>Informações sobre a vigência do acesso contratado.</li>
+    </ul>
+    <p>O processamento dos pagamentos é realizado por meio do Asaas. Os dados completos do cartão de crédito não são solicitados diretamente pelos formulários de contratação do Preparaí.</p>
+    <h3 class="text-lg font-bold">2.7. Dados técnicos</h3>
+    <p>Durante a utilização da plataforma, informações técnicas poderão ser tratadas para garantir seu funcionamento e segurança, incluindo endereço IP, informações do navegador e identificadores de sessão. Os registros de diagnóstico da aplicação usam códigos de evento e identificadores de correlação, sem registrar senhas, tokens, CPF, e-mails ou o conteúdo integral de respostas do serviço de pagamentos.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">3. Como utilizamos os dados</h2>
+    <p>Utilizamos os dados pessoais para:</p>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Criar e administrar contas;</li>
+      <li>Autenticar usuários;</li>
+      <li>Disponibilizar as funcionalidades de planejamento;</li>
+      <li>Personalizar a experiência de utilização;</li>
+      <li>Permitir a recuperação de senhas;</li>
+      <li>Prestar atendimento e suporte;</li>
+      <li>Processar contratações e administrar acessos;</li>
+      <li>Prevenir fraudes e acessos indevidos;</li>
+      <li>Cumprir obrigações legais e regulatórias;</li>
+      <li>Exercer regularmente nossos direitos.</li>
+    </ul>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">4. Bases legais para o tratamento</h2>
+    <p>O tratamento de dados pessoais poderá ocorrer, conforme a finalidade e as circunstâncias aplicáveis, com fundamento nas seguintes bases legais:</p>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Execução de contrato ou procedimentos preliminares relacionados à contratação;</li>
+      <li>Cumprimento de obrigação legal ou regulatória;</li>
+      <li>Legítimo interesse, respeitados os direitos e liberdades dos titulares;</li>
+      <li>Exercício regular de direitos;</li>
+      <li>Consentimento, quando necessário.</li>
+    </ul>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">5. Dados de terceiros</h2>
+    <p>A plataforma permite que os usuários cadastrem informações de outras pessoas, como integrantes do casal, convidados e fornecedores.</p>
+    <p>Essas informações devem ser inseridas de maneira legítima e limitada ao necessário para a organização do casamento.</p>
+    <p>Recomendamos que os usuários evitem cadastrar dados pessoais sensíveis ou informações excessivas nos campos de texto livre.</p>
+    <p>Quando houver informações relacionadas a crianças ou adolescentes, seu tratamento deverá observar o melhor interesse desses titulares e os requisitos legais aplicáveis.</p>
+    <p>Os titulares de dados cadastrados por terceiros também poderão entrar em contato com o Preparaí para exercer seus direitos.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">6. Compartilhamento de dados</h2>
+    <p>O Preparaí utiliza serviços externos necessários ao funcionamento da plataforma, incluindo:</p>
+    <ul class="list-disc space-y-1 pl-6">
+      <li><strong>Railway:</strong> hospedagem e infraestrutura de banco de dados;</li>
+      <li><strong>Cloudflare:</strong> infraestrutura de rede, segurança e encaminhamento de e-mails;</li>
+      <li><strong>Resend:</strong> envio de comunicações eletrônicas;</li>
+      <li><strong>Redis:</strong> armazenamento compartilhado dos contadores de tentativas de autenticação e de outras operações sensíveis no ambiente de produção;</li>
+      <li><strong>Asaas:</strong> integração para processamento de pagamentos quando as contratações estiverem disponíveis. Novas contratações estão desabilitadas nesta versão;</li>
+      <li><strong>Google/Gmail:</strong> atendimento e comunicação;</li>
+      <li><strong>Google Fonts, Tailwind CSS via CDN e Lucide via UNPKG:</strong> carregamento de recursos visuais e técnicos nas páginas que ainda utilizam esses serviços. As páginas de autenticação usam recursos locais.</li>
+    </ul>
+    <p>O compartilhamento deverá observar as finalidades necessárias à prestação dos serviços e as exigências legais aplicáveis.</p>
+    <p>Dados pessoais também poderão ser disponibilizados às autoridades competentes quando houver obrigação legal ou determinação válida.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">7. Serviços e links externos</h2>
+    <p>A plataforma disponibiliza links que facilitam o contato com convidados e fornecedores pelo WhatsApp.</p>
+    <p>Ao acessar esses links, o usuário poderá ser direcionado a serviços externos, sujeitos às respectivas políticas de privacidade e condições de utilização.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">8. Cookies e tecnologias semelhantes</h2>
+    <p>O Preparaí utiliza cookies necessários à autenticação, segurança e manutenção das sessões dos usuários.</p>
+    <p>Esses cookies permitem identificar a sessão autenticada e manter o funcionamento das áreas restritas da plataforma.</p>
+    <p>Caso sejam implementadas tecnologias adicionais de análise de navegação, publicidade ou monitoramento, esta política será atualizada e serão disponibilizados os mecanismos de escolha e consentimento, quando aplicáveis.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">9. Armazenamento e retenção dos dados</h2>
+    <p>Os dados pessoais serão mantidos pelo período necessário ao cumprimento das finalidades para as quais foram tratados, considerando a prestação dos serviços, as obrigações legais e o exercício regular de direitos.</p>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Após o vencimento do período gratuito, os dados da conta são mantidos por 90 dias.</li>
+      <li>Após o vencimento de um plano pago, os dados da conta são mantidos por 180 dias.</li>
+      <li>Antes de uma exclusão por vencimento, o Preparaí avisará o titular pelo e-mail cadastrado com pelo menos 30 dias de antecedência.</li>
+    </ul>
+    <p>A renovação interrompe o processo de retenção por vencimento. Contas internas ativas ficam isentas do processo de exclusão por vencimento.</p>
+    <p>Nesta versão, a plataforma calcula a previsão de retenção e prepara os avisos. O envio automático de avisos e a exclusão automática não estão habilitados. O prazo de antecedência considera a comunicação ao titular, e não a preparação do aviso.</p>
+    <p>Os pedidos de exclusão são analisados manualmente pelo canal oficial de atendimento. Dados fiscais e financeiros poderão ser conservados pelo período exigido pelas obrigações legais aplicáveis.</p>
+    <p>O envio de fotos foi descontinuado e a aplicação bloqueia o acesso público à pasta de fotos antigas. Arquivos enviados anteriormente podem permanecer armazenados enquanto são inventariados e avaliados para tratamento conforme a política de retenção aplicável.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">10. Segurança das informações</h2>
+    <p>O Preparaí adota medidas técnicas destinadas à proteção das informações pessoais, incluindo:</p>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Confirmação de e-mail e autenticação para acesso ao planejamento;</li>
+      <li>Armazenamento de senhas por meio de hash;</li>
+      <li>Sessões revogáveis no servidor, com encerramento da sessão no logout e revogação das sessões anteriores após troca ou redefinição de senha;</li>
+      <li>Links de uso único e validade limitada para recuperação de senha, confirmação de e-mail e confirmação da troca de endereço;</li>
+      <li>Confirmação da senha atual e do novo endereço de e-mail antes de efetivar a troca, com aviso ao endereço anterior;</li>
+      <li>Controles de acesso por conta e limitação de tentativas por conta e endereço IP em operações sensíveis;</li>
+      <li>Proteção dos cookies de sessão e dos formulários autenticados;</li>
+      <li>Comunicação por HTTPS.</li>
+    </ul>
+    <p>As medidas de segurança são revisadas conforme a evolução da plataforma.</p>
+    <p>Nenhum ambiente tecnológico é completamente imune a incidentes de segurança. Eventuais incidentes serão tratados conforme as obrigações legais aplicáveis.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">11. Transferência internacional de dados</h2>
+    <p>Alguns fornecedores de infraestrutura e serviços tecnológicos poderão realizar operações de tratamento de dados fora do Brasil.</p>
+    <p>Quando houver transferência internacional de dados pessoais, deverão ser observados os requisitos e mecanismos previstos na LGPD e nas regulamentações aplicáveis.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">12. Direitos dos titulares</h2>
+    <p>Nos termos da LGPD, o titular poderá solicitar, conforme aplicável:</p>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Confirmação da existência de tratamento;</li>
+      <li>Acesso aos dados pessoais;</li>
+      <li>Correção de informações incompletas, inexatas ou desatualizadas;</li>
+      <li>Anonimização, bloqueio ou eliminação de dados desnecessários, excessivos ou tratados irregularmente;</li>
+      <li>Portabilidade dos dados;</li>
+      <li>Informações sobre compartilhamento;</li>
+      <li>Eliminação dos dados tratados com consentimento, observadas as exceções legais;</li>
+      <li>Revogação do consentimento;</li>
+      <li>Informações sobre a possibilidade de não fornecer consentimento e suas consequências;</li>
+      <li>Oposição ao tratamento realizado em desconformidade com a legislação.</li>
+    </ul>
+    <p>As solicitações poderão ser encaminhadas para <a class="text-[#934731] underline break-words" href="mailto:contato@usepreparai.com.br">contato@usepreparai.com.br</a>.</p>
+    <p>Em <a class="text-[#934731] underline" href="{{ url_for('minha_conta') }}">Minha Conta</a>, o titular também pode usar o formulário <a class="text-[#934731] underline" href="{{ url_for('solicitar_exclusao_conta') }}">Solicitar exclusão de conta</a>. O formulário exige confirmação da senha atual. A solicitação registrada recebe um protocolo e tem prazo operacional de até 15 dias corridos para análise manual, preservados os direitos e prazos legais aplicáveis.</p>
+    <p>Para proteger os dados pessoais, poderá ser necessária a confirmação da identidade do solicitante.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">13. Alterações nesta Política de Privacidade</h2>
+    <p>Esta Política de Privacidade poderá ser atualizada em razão de alterações nas funcionalidades da plataforma, nos processos de tratamento de dados ou na legislação aplicável.</p>
+    <p>Alterações relevantes serão comunicadas pelos meios adequados.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">14. Contato</h2>
+    <p>Em caso de dúvidas, solicitações ou questões relacionadas à proteção de dados pessoais, entre em contato:</p>
+    <p><strong>E-mail:</strong> <a class="text-[#934731] underline break-words" href="mailto:contato@usepreparai.com.br">contato@usepreparai.com.br</a></p>
+    <p><strong>Site:</strong> <a class="text-[#934731] underline break-words" href="https://usepreparai.com.br">https://usepreparai.com.br</a></p>
+    <p>Preparaí — Menos planilhas. Mais momentos.</p>
+  </section>
+</article>
+{% endblock %}

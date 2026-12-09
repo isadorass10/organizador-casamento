@@ -163,7 +163,7 @@ Minha conta | Preparaí
 
 
                         <p class="text-xs text-[#A28E84] mt-2">
-                            Este será o e-mail utilizado para entrar na plataforma.
+                            Para trocar o endereço de acesso, informe a senha atual e confirme o link enviado ao novo e-mail.
                         </p>
 
                     </div>
@@ -172,6 +172,12 @@ Minha conta | Preparaí
                 </div>
 
 
+
+                <div class="mt-5">
+                    <label for="senha_email" class="block text-sm font-semibold text-[#6F5A50] mb-2">Senha atual para trocar o e-mail</label>
+                    <input id="senha_email" name="senha_email" type="password" autocomplete="current-password"
+                           class="w-full border border-[#EADDD5] rounded-2xl px-4 py-3 text-sm">
+                </div>
 
                 <div class="flex justify-end mt-6">
 
@@ -320,7 +326,8 @@ Minha conta | Preparaí
                                 type="password"
                                 name="nova_senha"
                                 required
-                                minlength="6"
+                                minlength="8"
+                                maxlength="128"
                                 autocomplete="new-password"
                                 class="w-full border border-[#EADDD5] focus:border-[#B96349] focus:ring-4 focus:ring-[#B96349]/10 outline-none rounded-2xl px-4 py-3 pr-12 text-sm text-[#4A3027] transition"
                             >
@@ -365,7 +372,8 @@ Minha conta | Preparaí
                                 type="password"
                                 name="confirmar_senha"
                                 required
-                                minlength="6"
+                                minlength="8"
+                                maxlength="128"
                                 autocomplete="new-password"
                                 class="w-full border border-[#EADDD5] focus:border-[#B96349] focus:ring-4 focus:ring-[#B96349]/10 outline-none rounded-2xl px-4 py-3 pr-12 text-sm text-[#4A3027] transition"
                             >
@@ -405,7 +413,7 @@ Minha conta | Preparaí
 
 
                     <p class="text-xs text-[#8A756B]">
-                        A nova senha deve possuir pelo menos 6 caracteres.
+                        A nova senha deve possuir pelo menos 8 caracteres.
                     </p>
 
                 </div>
@@ -437,6 +445,18 @@ Minha conta | Preparaí
         </section>
 
 
+
+        <!-- ================================================== -->
+        <!-- EXCLUSÃO DE CONTA -->
+        <!-- ================================================== -->
+        <section class="bg-white border border-red-100 rounded-3xl p-5 md:p-6 space-y-3">
+            <h2 class="font-bold text-[#4A3027]">Exclusão de conta</h2>
+            <p class="text-sm text-[#8A756B]">Consulte as consequências da exclusão, envie seu pedido ou acompanhe o protocolo de uma solicitação em análise.</p>
+            <a href="{{ url_for('solicitar_exclusao_conta') }}"
+               class="inline-flex rounded-2xl border border-red-100 bg-red-50 px-5 py-3 text-sm font-semibold text-red-700">
+                Solicitar exclusão de conta
+            </a>
+        </section>
 
         <!-- ================================================== -->
         <!-- SESSÃO -->

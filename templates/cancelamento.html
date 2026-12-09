@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+
+{% block titulo %}Política de Cancelamento e Reembolso — Preparaí{% endblock %}
+
+{% block meta_description %}Conheça as condições de cancelamento, direito de arrependimento e reembolso dos planos de acesso ao Preparaí.{% endblock %}
+
+{% block dados_estruturados %}
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "@id": "https://usepreparai.com.br/politica-de-cancelamento-e-reembolso#webpage",
+    "url": "https://usepreparai.com.br/politica-de-cancelamento-e-reembolso",
+    "name": {{ self.titulo() | striptags | tojson }},
+    "description": {{ self.meta_description() | striptags | tojson }},
+    "inLanguage": "pt-BR"
+}
+</script>
+{% endblock %}
+
+{% block conteudo %}
+<article class="max-w-3xl mx-auto px-6 py-12 md:py-20 space-y-8 leading-relaxed text-[#4A3027]">
+  <header class="space-y-4">
+    <h1 class="text-3xl md:text-5xl font-bold leading-tight">Política de Cancelamento e Reembolso — Preparaí</h1>
+    <p class="text-sm font-semibold text-[#934731]">{% if not vigencia_documentos %}Minuta · {% endif %}Versão 1.0</p>
+    <p class="text-sm">Data de vigência: {{ vigencia_documentos or 'a definir na publicação' }}.</p>
+  </header>
+
+  <p>Esta Política estabelece as condições de cancelamento, desistência e reembolso relacionadas à contratação dos planos de acesso à plataforma Preparaí, respeitando os direitos previstos no Código de Defesa do Consumidor.</p>
+  <p>As novas contratações estão indisponíveis nesta versão. O atendimento continua disponível para tratar de contratações existentes e de direitos do consumidor.</p>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">1. Identificação da plataforma</h2>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Razão social: 52.071.353 ISADORA SILVA SEVERINO</li>
+      <li>CNPJ: 52.071.353/0001-86</li>
+      <li>Site: <a class="text-[#934731] underline break-words" href="https://usepreparai.com.br">https://usepreparai.com.br</a></li>
+      <li>E-mail: <a class="text-[#934731] underline break-words" href="mailto:contato@usepreparai.com.br">contato@usepreparai.com.br</a></li>
+    </ul>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">2. Período gratuito</h2>
+    <p>O Preparaí disponibiliza um período gratuito de 7 dias para que o usuário conheça e utilize as funcionalidades da plataforma antes de realizar uma contratação.</p>
+    <p>O encerramento do período gratuito não gera cobranças automáticas nem obrigação de contratação.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">3. Contratação dos planos</h2>
+    <p>Quando as novas contratações estiverem disponíveis, os planos do Preparaí serão oferecidos mediante pagamento único, correspondente ao período de acesso escolhido:</p>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Plano Essencial: 6 meses;</li>
+      <li>Plano Completo: 12 meses;</li>
+      <li>Plano Antecipado: 24 meses.</li>
+    </ul>
+    <p>Não há renovação automática nem cobranças recorrentes.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">4. Direito de arrependimento</h2>
+    <p>Conforme o artigo 49 do Código de Defesa do Consumidor, o usuário poderá exercer seu direito de arrependimento no prazo de 7 dias corridos, contado da contratação ou do recebimento do serviço, conforme aplicável.</p>
+    <p>Quando exercido dentro do prazo legal, o direito de arrependimento assegura:</p>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Cancelamento da contratação;</li>
+      <li>Reembolso integral do valor pago;</li>
+      <li>Ausência de multas ou taxas de cancelamento.</li>
+    </ul>
+    <p>O período gratuito disponibilizado antes da contratação não substitui nem reduz o prazo legal de arrependimento.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">5. Cancelamento após o prazo de arrependimento</h2>
+    <p>Após o encerramento do prazo legal de arrependimento, o usuário poderá solicitar o cancelamento do acesso.</p>
+    <p>Os pedidos de reembolso após esse prazo serão analisados conforme as circunstâncias da contratação e os direitos previstos na legislação aplicável, inclusive quando houver cobrança indevida ou falha na prestação do serviço.</p>
+    <p>Caso o usuário apenas deixe de utilizar a plataforma, sem solicitar o encerramento do acesso, o plano permanecerá disponível até o término da vigência contratada.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">6. Cobranças indevidas e falhas na prestação do serviço</h2>
+    <p>Solicitações relacionadas às seguintes situações serão tratadas conforme a legislação aplicável:</p>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Cobranças duplicadas;</li>
+      <li>Cobranças indevidas;</li>
+      <li>Pagamentos realizados sem a correspondente disponibilização do acesso;</li>
+      <li>Falhas na prestação dos serviços;</li>
+      <li>Descumprimento das condições contratadas.</li>
+    </ul>
+    <p>As condições desta Política não limitam os direitos do consumidor à restituição de valores, abatimento proporcional ou demais medidas legalmente previstas.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">7. Como solicitar cancelamento ou reembolso</h2>
+    <p>O usuário poderá encaminhar sua solicitação pelo canal oficial de atendimento:</p>
+    <p><strong>E-mail:</strong> <a class="text-[#934731] underline break-words" href="mailto:contato@usepreparai.com.br">contato@usepreparai.com.br</a></p>
+    <p>Para facilitar a identificação da contratação, recomenda-se informar:</p>
+    <ul class="list-disc space-y-1 pl-6">
+      <li>Nome completo;</li>
+      <li>E-mail cadastrado na plataforma;</li>
+      <li>Identificação da contratação ou do pagamento, quando disponível;</li>
+      <li>Tipo de solicitação.</li>
+    </ul>
+    <p>Não será exigida justificativa para o exercício do direito de arrependimento.</p>
+    <p>O Preparaí confirmará o recebimento da solicitação e fornecerá as orientações necessárias para sua conclusão.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">8. Processamento do reembolso</h2>
+    <p>O Asaas é o prestador previsto para o processamento de pagamentos quando as contratações estiverem disponíveis. Solicitações referentes a pagamentos já realizados devem ser encaminhadas ao canal de atendimento.</p>
+    <p>Quando devido, o reembolso será providenciado sem demora indevida, observando os prazos e as obrigações legais aplicáveis.</p>
+    <p>A disponibilização do valor ao usuário poderá depender da modalidade de pagamento e dos procedimentos da instituição financeira responsável.</p>
+    <p>Nos casos de pagamento por cartão de crédito, a visualização do estorno poderá depender do ciclo de fechamento da fatura.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">9. Acesso à plataforma após o cancelamento</h2>
+    <p>Quando houver cancelamento da contratação com reembolso, o acesso correspondente ao plano cancelado será encerrado.</p>
+    <p>O cancelamento do plano não implica necessariamente a exclusão da conta ou dos dados cadastrados.</p>
+    <p>O cancelamento trata do encerramento da contratação ou do acesso ao plano. O reembolso trata da devolução de valores quando cabível. A exclusão da conta é um pedido separado, disponível em <a class="text-[#934731] underline" href="{{ url_for('solicitar_exclusao_conta') }}">Solicitar exclusão de conta</a>, e não aciona cancelamento ou reembolso automaticamente.</p>
+    <p>O tratamento, a conservação e a exclusão dos dados pessoais observarão a <a class="text-[#934731] underline break-words" href="{{ url_for('privacidade') }}">Política de Privacidade</a> do Preparaí.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">10. Vencimento dos planos</h2>
+    <p>Ao término da vigência contratada, o acesso às funcionalidades restritas poderá ser interrompido.</p>
+    <p>Não haverá cobrança automática para renovação.</p>
+    <p>Uma nova contratação dependerá da reabertura das contratações e das condições comerciais então disponíveis.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">11. Alterações nesta Política</h2>
+    <p>Esta Política poderá ser atualizada em razão de alterações legais, operacionais ou comerciais, respeitando os direitos adquiridos pelos consumidores.</p>
+  </section>
+
+  <section class="space-y-4 border-t border-[#EADDD5] pt-6">
+    <h2 class="text-2xl font-bold text-[#934731]">12. Atendimento</h2>
+    <p>Em caso de dúvidas ou solicitações relacionadas a cancelamentos, pagamentos ou reembolsos, entre em contato:</p>
+    <p><strong>E-mail:</strong> <a class="text-[#934731] underline break-words" href="mailto:contato@usepreparai.com.br">contato@usepreparai.com.br</a></p>
+    <p><strong>Site:</strong> <a class="text-[#934731] underline break-words" href="https://usepreparai.com.br">https://usepreparai.com.br</a></p>
+  </section>
+
+  <p class="font-semibold">Preparaí — Menos planilhas. Mais momentos.</p>
+</article>
+{% endblock %}

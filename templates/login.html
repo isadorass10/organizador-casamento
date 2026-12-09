@@ -12,23 +12,7 @@
 
     <title>Entrar | Preparaí</title>
 
-    <script src="https://cdn.tailwindcss.com"></script>
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-    <link
-        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap"
-        rel="stylesheet"
-    >
-
-    <script src="https://unpkg.com/lucide@latest"></script>
-
-    <style>
-        body {
-            font-family: "DM Sans", sans-serif;
-        }
-    </style>
+    {% include "_assets_auth.html" %}
 </head>
 
 
@@ -101,10 +85,10 @@
                                 "
                             >
 
-                                <i
-                                    data-lucide="{% if categoria == 'erro' %}circle-alert{% else %}circle-check{% endif %}"
+                                <svg
+
                                     class="w-4 h-4 shrink-0 mt-0.5"
-                                ></i>
+                                 aria-hidden="true"><use href="{{ url_for('static', filename='auth/lucide.svg') }}#{% if categoria == 'erro' %}circle-alert{% else %}circle-check{% endif %}"></use></svg>
 
                                 <span>
                                     {{ mensagem }}
@@ -150,10 +134,10 @@
 
                         <div class="relative">
 
-                            <i
-                                data-lucide="mail"
+                            <svg
+
                                 class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#B4A199] pointer-events-none"
-                            ></i>
+                             aria-hidden="true"><use href="{{ url_for('static', filename='auth/lucide.svg') }}#mail"></use></svg>
 
 
                             <input
@@ -215,10 +199,10 @@
 
                         <div class="relative">
 
-                            <i
-                                data-lucide="lock-keyhole"
+                            <svg
+
                                 class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#B4A199] pointer-events-none"
-                            ></i>
+                             aria-hidden="true"><use href="{{ url_for('static', filename='auth/lucide.svg') }}#lock-keyhole"></use></svg>
 
 
                             <input
@@ -252,7 +236,6 @@
 
                             <button
                                 type="button"
-                                onclick="alternarSenha()"
                                 id="botao-senha"
                                 class="
                                     absolute
@@ -266,10 +249,10 @@
                                 aria-label="Mostrar senha"
                             >
 
-                                <i
-                                    data-lucide="eye"
+                                <svg
+
                                     class="w-4 h-4"
-                                ></i>
+                                 aria-hidden="true"><use href="{{ url_for('static', filename='auth/lucide.svg') }}#eye"></use></svg>
 
                             </button>
 
@@ -301,10 +284,10 @@
                     >
                         Entrar
 
-                        <i
-                            data-lucide="arrow-right"
+                        <svg
+
                             class="w-4 h-4"
-                        ></i>
+                         aria-hidden="true"><use href="{{ url_for('static', filename='auth/lucide.svg') }}#arrow-right"></use></svg>
                     </button>
 
 
@@ -360,49 +343,6 @@
 
 
 
-    <script>
-
-        lucide.createIcons();
-
-
-        function alternarSenha() {
-
-            const input =
-                document.getElementById("senha");
-
-            const botao =
-                document.getElementById("botao-senha");
-
-
-            const exibindo =
-                input.type === "text";
-
-
-            input.type =
-                exibindo
-                    ? "password"
-                    : "text";
-
-
-            botao.innerHTML =
-                exibindo
-                    ? '<i data-lucide="eye" class="w-4 h-4"></i>'
-                    : '<i data-lucide="eye-off" class="w-4 h-4"></i>';
-
-
-            botao.setAttribute(
-                "aria-label",
-                exibindo
-                    ? "Mostrar senha"
-                    : "Ocultar senha"
-            );
-
-
-            lucide.createIcons();
-
-        }
-
-    </script>
 
 
 </body>

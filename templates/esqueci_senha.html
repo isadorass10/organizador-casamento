@@ -12,23 +12,7 @@
 
     <title>Recuperar senha | Preparaí</title>
 
-    <script src="https://cdn.tailwindcss.com"></script>
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-    <link
-        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap"
-        rel="stylesheet"
-    >
-
-    <script src="https://unpkg.com/lucide@latest"></script>
-
-    <style>
-        body {
-            font-family: "DM Sans", sans-serif;
-        }
-    </style>
+    {% include "_assets_auth.html" %}
 </head>
 
 
@@ -101,10 +85,10 @@
                                 "
                             >
 
-                                <i
-                                    data-lucide="{% if categoria == 'erro' %}circle-alert{% else %}circle-check{% endif %}"
+                                <svg
+
                                     class="w-4 h-4 shrink-0 mt-0.5"
-                                ></i>
+                                 aria-hidden="true"><use href="{{ url_for('static', filename='auth/lucide.svg') }}#{% if categoria == 'erro' %}circle-alert{% else %}circle-check{% endif %}"></use></svg>
 
                                 <span>
                                     {{ mensagem }}
@@ -147,10 +131,10 @@
 
                         <div class="relative">
 
-                            <i
-                                data-lucide="mail"
+                            <svg
+
                                 class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#B4A199] pointer-events-none"
-                            ></i>
+                             aria-hidden="true"><use href="{{ url_for('static', filename='auth/lucide.svg') }}#mail"></use></svg>
 
 
                             <input
@@ -208,10 +192,10 @@
 
                         Enviar link de recuperação
 
-                        <i
-                            data-lucide="arrow-right"
+                        <svg
+
                             class="w-4 h-4"
-                        ></i>
+                         aria-hidden="true"><use href="{{ url_for('static', filename='auth/lucide.svg') }}#arrow-right"></use></svg>
 
                     </button>
 
@@ -241,10 +225,10 @@
                         class="inline-flex items-center justify-center gap-2 text-sm font-semibold text-[#B96349] hover:text-[#A6533C] transition"
                     >
 
-                        <i
-                            data-lucide="arrow-left"
+                        <svg
+
                             class="w-4 h-4"
-                        ></i>
+                         aria-hidden="true"><use href="{{ url_for('static', filename='auth/lucide.svg') }}#arrow-left"></use></svg>
 
                         Voltar para o login
 
@@ -270,9 +254,6 @@
     </main>
 
 
-    <script>
-        lucide.createIcons();
-    </script>
 
 
 </body>

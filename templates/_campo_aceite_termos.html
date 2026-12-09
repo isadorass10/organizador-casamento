@@ -1,0 +1,9 @@
+<input type="hidden" name="versao_termos" value="{{ versao_termos }}">
+<input type="hidden" name="versao_privacidade" value="{{ versao_privacidade }}">
+<div class="flex items-start gap-3 text-sm text-[#6F5A50]">
+    <input type="checkbox" id="aceite_termos" name="aceite_termos" value="sim"
+           required class="mt-1 accent-[#934731]">
+    <label for="aceite_termos">
+        Li e aceito os <a href="{{ url_for('termos') }}" target="_blank" rel="noopener" class="underline text-[#934731]">Termos de Uso</a> e declaro estar ciente da <a href="{{ url_for('privacidade') }}" target="_blank" rel="noopener" class="underline text-[#934731]">Política de Privacidade</a>.
+    </label>
+</div>

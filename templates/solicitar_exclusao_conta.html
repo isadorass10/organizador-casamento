@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block titulo %}Solicitar exclusão de conta | Preparaí{% endblock %}
+
+{% block conteudo %}
+<section class="max-w-2xl mx-auto px-6 py-12 space-y-6 text-[#4A3027]">
+    <h1 class="text-3xl font-bold">Solicitar exclusão de conta</h1>
+
+    <p>Quando a exclusão for concluída, você perderá o acesso à conta e aos dados do seu planejamento, como convidados, fornecedores e tarefas. Alguns dados poderão ser mantidos conforme as obrigações legais e a <a class="underline text-[#934731]" href="{{ url_for('privacidade') }}">Política de Privacidade</a>.</p>
+
+    <p>A equipe analisa a solicitação manualmente em até 15 dias corridos. O envio do pedido não cancela nem reembolsa automaticamente um plano contratado. Com a exclusão concluída, o acesso será encerrado mesmo que ainda reste tempo no plano. Para solicitar cancelamento ou reembolso e consultar seus direitos, veja a <a class="underline text-[#934731]" href="{{ url_for('cancelamento') }}">Política de Cancelamento e Reembolso</a>.</p>
+
+    {% if pendente %}
+        <div class="rounded-2xl border border-[#EADDD5] bg-white p-5 space-y-2">
+            <h2 class="font-semibold">Solicitação em análise</h2>
+            <p>Protocolo <strong class="break-all">{{ pendente.protocolo }}</strong></p>
+            <p>Prazo operacional até <strong>{{ pendente.prazo_em.strftime('%d/%m/%Y') }}</strong>.</p>
+            {% if not pendente.confirmacao_enviada_em %}
+                <p class="text-sm">O envio do e-mail ainda não está confirmado. Use o protocolo acima para acompanhar o pedido.</p>
+            {% endif %}
+        </div>
+    {% else %}
+        <form method="post" action="{{ url_for('solicitar_exclusao_conta') }}"
+              class="rounded-2xl border border-[#EADDD5] bg-white p-5 space-y-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="senha_exclusao" class="block font-semibold">Confirme sua senha atual</label>
+            <input id="senha_exclusao" name="senha_atual" type="password" required
+                   autocomplete="current-password"
+                   class="w-full rounded-xl border border-[#EADDD5] px-4 py-3">
+            <button type="submit" class="rounded-xl bg-[#934731] px-5 py-3 font-semibold text-white">
+                Enviar solicitação de exclusão
+            </button>
+        </form>
+    {% endif %}
+
+    <p class="text-sm">
+        Canal de direitos e acompanhamento
+        <a href="mailto:contato@usepreparai.com.br" class="underline text-[#934731]">contato@usepreparai.com.br</a>
+    </p>
+</section>
+{% endblock %}

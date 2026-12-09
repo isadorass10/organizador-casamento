@@ -1,0 +1,10 @@
+{
+  "environmentId": "2353feb5-8aee-4be6-bd93-647de336fca2",
+  "serviceId": "6d3e3de9-2b9e-47d4-b08f-3899100f300c",
+  "serviceInstanceUpdate": {
+    "dockerfilePath": "operacao/Dockerfile.producao",
+    "startCommand": "python -m operacao.producao_runtime",
+    "healthcheckPath": "/_railway/ready",
+    "healthcheckTimeout": 180
+  }
+}

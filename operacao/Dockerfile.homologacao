@@ -1,0 +1,14 @@
+FROM cloudflare/cloudflared:2026.11.2 AS tunnel
+FROM python:3.14-slim
+
+WORKDIR /app
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+COPY --from=tunnel /usr/local/bin/cloudflared /usr/local/bin/cloudflared
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY app.py database.py infra_seguranca.py seguranca_auth.py privacidade_operacional.py conteudo_blog.py conteudo_funcionalidades.py VERSION ./
+COPY templates/ templates/
+COPY static/ static/
+COPY operacao/homologacao_runtime.py operacao/homologacao_wsgi.py operacao/
+USER 65532:65532
+CMD ["python", "-m", "operacao.homologacao_runtime"]

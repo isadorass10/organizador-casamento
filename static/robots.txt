@@ -18,7 +18,6 @@ Disallow: /planos
 Disallow: /iniciar-checkout
 Disallow: /webhooks/
 Disallow: /logout
-Disallow: /static/uploads/
 Disallow: /salvar-
 Disallow: /add-
 Disallow: /update-
@@ -29,7 +28,6 @@ Disallow: /adicionar-
 Disallow: /acrescentar-
 Disallow: /registrar-
 Disallow: /toggle-
-Disallow: /upload-
 Disallow: /atualizar-
 Disallow: /alterar-
 

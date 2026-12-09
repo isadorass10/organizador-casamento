@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block titulo %}Aceite dos Termos de Uso | Preparaí{% endblock %}
+
+{% block conteudo %}
+<section class="max-w-lg mx-auto px-6 py-12 space-y-6">
+    <h1 class="text-3xl font-bold">Aceite dos Termos de Uso</h1>
+    <p>Para continuar usando sua conta, leia os Termos de Uso e a Política de Privacidade vigentes.</p>
+
+    {% for mensagem in get_flashed_messages(category_filter=["erro"]) %}
+        <p role="alert" class="text-red-700">{{ mensagem }}</p>
+    {% endfor %}
+
+    <form method="post" action="{{ url_for('aceitar_termos') }}" class="space-y-5">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% include "_campo_aceite_termos.html" %}
+        <button type="submit" class="rounded-2xl bg-[#934731] px-5 py-3 font-semibold text-white">
+            Aceitar e continuar
+        </button>
+    </form>
+
+    <p class="text-sm">
+        Para exercer seus direitos sobre dados pessoais, escreva para
+        <a href="mailto:contato@usepreparai.com.br" class="underline text-[#934731]">contato@usepreparai.com.br</a>
+        ou <a href="{{ url_for('solicitar_exclusao_conta') }}" class="underline text-[#934731]">solicite a exclusão da sua conta</a>.
+    </p>
+</section>
+{% endblock %}
